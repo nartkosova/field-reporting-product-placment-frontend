@@ -3,9 +3,8 @@ import { useParams } from "react-router-dom";
 import { CreateUpdateForm } from "../../../components/CreateBaseForm/CreateUpdateBaseForm";
 import storeServices from "../../../services/storeServices";
 import { StoreInput } from "../../../types/storeInterface";
-import { userFields } from "./StoreFields";
-import userService from "../../../services/userService";
-import { UserInput } from "../../../types/userInterface";
+import { storeFields } from "./StoreFields";
+import StoreUsersSection from "./StoreUsersSection";
 
 import { AxiosError } from "axios";
 import LoadingSpinner from "../../../components/LoadingSpinner/LoadingSpinner";
@@ -17,26 +16,6 @@ const UpdateStore = () => {
     undefined
   );
   const [loading, setLoading] = useState(true);
-  const [userOptions, setUserOptions] = useState<
-    { label: string; value: number }[]
-  >([]);
-
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const users = await userService.getAllUsers();
-        const formatted = users.map((u: UserInput) => ({
-          label: `${u.user}`,
-          value: u.user_id,
-        }));
-        setUserOptions(formatted);
-      } catch (err) {
-        console.error("Gabim gjate ngarkimit te perdoruesve:", err);
-      }
-    };
-    fetchUsers();
-  }, []);
-
   useEffect(() => {
     const fetchStore = async () => {
       if (!id) return;
@@ -48,7 +27,6 @@ const UpdateStore = () => {
           store_category: store.store_category,
           store_code: store.store_code,
           store_channel: store.store_channel,
-          user_id: store.user_id,
           sales_rep: store.sales_rep,
         });
       } catch (err) {
@@ -73,7 +51,6 @@ const UpdateStore = () => {
       store_category: data.store_category as string,
       store_code: Number(data.store_code),
       store_channel: data.store_channel as string,
-      user_id: Number(data.user_id),
       sales_rep: data.sales_rep as string,
     };
 
@@ -90,17 +67,20 @@ const UpdateStore = () => {
 
   return (
     <div className="w-full flex flex-col items-center justify-center bg-black">
-      <div className="w-full max-w-2xl flex flex-col items-center justify-center flex-1 py-8">
+      <div className="w-full max-w-2xl flex flex-col items-center justify-center flex-1 py-8 gap-6">
         {loading ? (
           <LoadingSpinner className="mt-10" />
         ) : (
-          <CreateUpdateForm
-            title="Përditëso Dyqanin"
-            fields={userFields({ userOptions })}
-            onSubmit={handleUpdate}
-            initialValues={initialValues ? { ...initialValues } : undefined}
-            submitText="Përditëso"
-          />
+          <>
+            <StoreUsersSection storeId={Number(id)} />
+            <CreateUpdateForm
+              title="Përditëso Dyqanin"
+              fields={storeFields}
+              onSubmit={handleUpdate}
+              initialValues={initialValues ? { ...initialValues } : undefined}
+              submitText="Përditëso"
+            />
+          </>
         )}
       </div>
     </div>

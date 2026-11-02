@@ -1,8 +1,4 @@
-export const userFields = ({
-  userOptions,
-}: {
-  userOptions: { label: string; value: number }[];
-}) => [
+export const storeFields = [
   {
     name: "store_name",
     label: "Emri i dyqanit",
@@ -36,17 +32,26 @@ export const userFields = ({
     ],
   },
   {
-    name: "user_id",
-    label: "Përdoruesi",
-    type: "select",
-    options: userOptions,
-  },
-  {
     name: "sales_rep",
     label: "Përfaqësuesi i Shitjes",
   },
   {
     name: "location",
     label: "Lokacioni",
+  },
+];
+
+export const createStoreFields = ({
+  userOptions,
+}: {
+  userOptions: { label: string; value: number }[];
+}) => [
+  ...storeFields,
+  {
+    name: "user_ids",
+    label: "Përdoruesit",
+    type: "select",
+    isMulti: true,
+    options: userOptions,
   },
 ];

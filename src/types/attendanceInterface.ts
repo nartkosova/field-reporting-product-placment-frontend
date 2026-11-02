@@ -1,3 +1,5 @@
+import { WorkEntryType } from "../utils/workEntry";
+
 export type VerificationFlag =
   | "no_check_in"
   | "late_check_in"
@@ -14,6 +16,10 @@ export type VerificationFlag =
 export type VerificationStatus = "ok" | "warning" | "critical" | "absence" | "legacy";
 
 export interface GalleryPhoto {
+  // Set on presence photos, which can be replaced or deleted.
+  store_visit_photo_id?: number;
+  store_visit_id?: number;
+  work_log_day_id?: number;
   photo_url: string;
   kind: "presence" | "report";
   label: string;
@@ -24,9 +30,12 @@ export interface GalleryPhoto {
 export interface StoreVisit {
   store_visit_id: number;
   work_log_day_id: number;
-  store_id: number;
-  store_name: string;
-  store_code: string;
+  entry_type: WorkEntryType;
+  // Null on "Punë tjetër" and "Punë private" entries, which have no market.
+  store_id: number | null;
+  store_name: string | null;
+  store_code: string | null;
+  reason: string | null;
   check_in_at: string;
   check_out_at: string | null;
   duration_minutes: number | null;
@@ -39,6 +48,8 @@ export interface DayVerification {
   check_out_at: string | null;
   worked_minutes: number | null;
   in_store_minutes: number;
+  other_work_minutes: number;
+  private_work_minutes: number;
   longest_gap_minutes: number | null;
   // Past day with no check-out: last recorded activity, shown as an estimate.
   estimated_check_out_at: string | null;
@@ -62,6 +73,8 @@ export type LiveState =
   | "absence"
   | "not_started"
   | "in_store"
+  | "other_work"
+  | "private_work"
   | "on_road"
   | "done"
   | "not_closed";
@@ -100,6 +113,7 @@ export interface DayOverview {
     check_out_at: string | null;
     late: boolean;
     current_store: string | null;
+    current_reason: string | null;
     visit_count: number;
     photo_count: number;
     ppl_count: number;

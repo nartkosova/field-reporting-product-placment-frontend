@@ -1,3 +1,5 @@
+import { WorkEntryType } from "../utils/workEntry";
+
 export const WORK_LOG_STATUS_OPTIONS = [
   { value: "planned_work", label: "Working day", tone: "work" },
   { value: "vacation", label: "Vacation", tone: "absence" },
@@ -60,8 +62,10 @@ export interface WorkLogDayCity extends WorkLogDayCityInput {
 
 export interface WorkDayStoreVisit {
   store_visit_id: number;
-  store_id: number;
-  store_name: string;
+  entry_type: WorkEntryType;
+  store_id: number | null;
+  store_name: string | null;
+  reason: string | null;
   check_in_at: string;
   check_out_at: string | null;
 }

@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { GalleryPhoto } from "../../types/attendanceInterface";
 import { formatTime } from "../../utils/attendance";
+import workDayService from "../../services/workDayService";
+import { toast } from "../Toast/toast";
 
 type Props = {
   photos: GalleryPhoto[];
   title: string;
   previewCount?: number;
+  // Shows replace and delete on presence photos. Only for admin screens.
+  editable?: boolean;
 };
 
 const kindLabel = (photo: GalleryPhoto) =>
@@ -13,7 +17,14 @@ const kindLabel = (photo: GalleryPhoto) =>
 
 // Compact thumbnail strip for a table cell that opens a full-screen viewer
 // with every photo of the day.
-const PhotoGallery = ({ photos, title, previewCount = 3 }: Props) => {
+const PhotoGallery = ({
+  photos: initialPhotos,
+  title,
+  previewCount = 3,
+  editable = false,
+}: Props) => {
+  const [photos, setPhotos] = useState(initialPhotos);
+  const [isSaving, setIsSaving] = useState(false);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [showGrid, setShowGrid] = useState(false);
 
@@ -29,7 +40,53 @@ const PhotoGallery = ({ photos, title, previewCount = 3 }: Props) => {
     [photos.length]
   );
 
+  useEffect(() => setPhotos(initialPhotos), [initialPhotos]);
+
   const isOpen = openIndex !== null || showGrid;
+
+  const replacePhoto = async (photo: GalleryPhoto, file: File) => {
+    setIsSaving(true);
+    try {
+      const day = await workDayService.replaceStoreVisitPhoto(
+        photo.work_log_day_id!,
+        photo.store_visit_id!,
+        photo.store_visit_photo_id!,
+        file
+      );
+      const updated = day.gallery.find(
+        (item) => item.store_visit_photo_id === photo.store_visit_photo_id
+      );
+      if (updated) {
+        setPhotos((prev) => prev.map((item) => (item === photo ? updated : item)));
+      }
+      toast.success("Fotoja u zëvendësua.");
+    } catch {
+      toast.error("Fotoja nuk u zëvendësua. Provo përsëri.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const deletePhoto = async (photo: GalleryPhoto) => {
+    if (!window.confirm("A jeni të sigurt që dëshironi të fshini këtë foto?")) return;
+
+    setIsSaving(true);
+    try {
+      await workDayService.deleteStoreVisitPhoto(
+        photo.work_log_day_id!,
+        photo.store_visit_id!,
+        photo.store_visit_photo_id!
+      );
+      setPhotos((prev) => prev.filter((item) => item !== photo));
+      setOpenIndex(null);
+      setShowGrid(true);
+      toast.success("Fotoja u fshi.");
+    } catch {
+      toast.error("Fotoja nuk u fshi. Provo përsëri.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -101,6 +158,32 @@ const PhotoGallery = ({ photos, title, previewCount = 3 }: Props) => {
               </p>
             </div>
             <div className="flex gap-2 shrink-0">
+              {editable && current?.store_visit_photo_id && (
+                <>
+                  <label className="cursor-pointer rounded border border-neutral-600 px-3 py-1 text-sm hover:bg-neutral-800 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white">
+                    {isSaving ? "Duke ruajtur..." : "Ndrysho"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={isSaving}
+                      className="sr-only"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (file) replacePhoto(current, file);
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={isSaving}
+                    onClick={() => deletePhoto(current)}
+                    className="rounded border border-red-800 px-3 py-1 text-sm text-red-300 hover:bg-neutral-800 disabled:opacity-40"
+                  >
+                    Fshi
+                  </button>
+                </>
+              )}
               {current && (
                 <button
                   type="button"

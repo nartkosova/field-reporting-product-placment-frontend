@@ -18,6 +18,8 @@ export const StoreDropdown = () => {
   const [stores, setStores] = useState<Store[]>([]);
   const [userId, setUserId] = useState<number | null>(null);
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadError, setHasLoadError] = useState(false);
   const storeInfo = useSelectedStore();
   const { user } = useUser();
   useEffect(() => {
@@ -27,6 +29,8 @@ export const StoreDropdown = () => {
   useEffect(() => {
     const fetchStores = async () => {
       if (!userId) return;
+      setIsLoading(true);
+      setHasLoadError(false);
       try {
         const userStores: Store[] = await storeServices.getStoresByUserId(
           userId
@@ -36,6 +40,9 @@ export const StoreDropdown = () => {
         );
       } catch (error) {
         console.error("Failed to fetch stores:", error);
+        setHasLoadError(true);
+      } finally {
+        setIsLoading(false);
       }
     };
     fetchStores();
@@ -106,6 +113,15 @@ export const StoreDropdown = () => {
             : null
         }
         isClearable
+        isLoading={isLoading}
+        loadingMessage={() => "Duke ngarkuar marketet..."}
+        noOptionsMessage={() =>
+          hasLoadError
+            ? "Marketet nuk u ngarkuan. Provo përsëri."
+            : stores.length
+            ? "Nuk u gjet asnjë market."
+            : "Nuk ke asnjë market të caktuar."
+        }
         styles={{
           control: (provided: any) => ({
             ...provided,

@@ -8,6 +8,8 @@ export interface SessionUser {
   user_id: number;
   user: string;
   role: string;
+  // An admin who also works in the field.
+  field_access?: boolean;
 }
 
 interface StoredSession extends SessionUser {
@@ -38,7 +40,12 @@ export const getSessionUser = (): SessionUser | null => {
   try {
     const session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null") as StoredSession | null;
     if (!session || new Date(session.expires_at).getTime() <= Date.now()) return null;
-    return { user_id: session.user_id, user: session.user, role: session.role };
+    return {
+      user_id: session.user_id,
+      user: session.user,
+      role: session.role,
+      field_access: session.field_access,
+    };
   } catch {
     return null;
   }

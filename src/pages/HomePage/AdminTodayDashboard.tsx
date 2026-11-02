@@ -34,6 +34,14 @@ const STATE_LABELS: Record<LiveState, { label: string; className: string }> = {
     label: "Në market",
     className: "bg-green-950 text-green-300 border-green-800",
   },
+  other_work: {
+    label: "Punë tjetër",
+    className: "bg-violet-950 text-violet-300 border-violet-800",
+  },
+  private_work: {
+    label: "Punë private",
+    className: "bg-teal-950 text-teal-300 border-teal-800",
+  },
   on_road: {
     label: "Në rrugë",
     className: "bg-sky-950 text-sky-300 border-sky-800",
@@ -66,6 +74,8 @@ const STATE_ORDER: LiveState[] = [
   "not_started",
   "not_closed",
   "in_store",
+  "other_work",
+  "private_work",
   "on_road",
   "done",
   "absence",
@@ -204,9 +214,9 @@ const AdminTodayDashboard = () => {
                     >
                       {STATE_LABELS[person.state].label}
                     </span>
-                    {person.current_store && (
+                    {(person.current_store || person.current_reason) && (
                       <span className="ml-2 text-xs text-neutral-400">
-                        {person.current_store}
+                        {person.current_store || person.current_reason}
                       </span>
                     )}
                   </td>

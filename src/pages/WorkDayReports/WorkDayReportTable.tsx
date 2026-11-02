@@ -11,6 +11,8 @@ import {
   formatMinutes,
   formatTime,
 } from "../../utils/attendance";
+import { getEntryTitle } from "../../utils/workEntry";
+import { EntryTypeBadge } from "../../components/EntryTypeSelector/EntryTypeBadge";
 
 const columnHelper = createColumnHelper<DetailedWorkDayReportRow>();
 
@@ -104,6 +106,7 @@ const WorkDayReportTable = ({ data }: { data: DetailedWorkDayReportRow[] }) => {
           <PhotoGallery
             photos={row.original.verification?.gallery || []}
             title={`${row.original.user} · ${formatWorkDate(row.original.work_date)}`}
+            editable
           />
         ),
       }),
@@ -130,7 +133,7 @@ const WorkDayReportTable = ({ data }: { data: DetailedWorkDayReportRow[] }) => {
       }),
       columnHelper.display({
         id: "visits",
-        header: "Vizitat në markete",
+        header: "Vizitat dhe puna",
         cell: ({ row }) => {
           const visits = row.original.verification?.visits || [];
           if (!visits.length) return "-";
@@ -139,14 +142,23 @@ const WorkDayReportTable = ({ data }: { data: DetailedWorkDayReportRow[] }) => {
               {visits.map((visit) => (
                 <li key={visit.store_visit_id}>
                   {formatTime(visit.check_in_at)}–{formatTime(visit.check_out_at)}{" "}
-                  {visit.store_name}
+                  {visit.entry_type === "market" ? (
+                    getEntryTitle(visit)
+                  ) : (
+                    <EntryTypeBadge type={visit.entry_type} />
+                  )}
                   {visit.duration_minutes !== null && (
                     <span className="text-neutral-400">
                       {" "}({formatMinutes(visit.duration_minutes)})
                     </span>
                   )}
-                  {!visit.photos.length && (
+                  {visit.entry_type === "market" && !visit.photos.length && (
                     <span className="text-amber-300"> pa foto</span>
+                  )}
+                  {visit.reason && (
+                    <span className="block text-neutral-400">
+                      Arsyeja: {visit.reason}
+                    </span>
                   )}
                   {visit.photos.map((photo) => (
                     <a

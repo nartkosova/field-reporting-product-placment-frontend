@@ -2,6 +2,7 @@ import {
   VerificationFlag,
   VerificationStatus,
 } from "../types/attendanceInterface";
+import { getEntryTitle, WorkEntryType } from "./workEntry";
 
 export const formatTime = (iso: string | null | undefined) =>
   iso
@@ -69,7 +70,8 @@ export const STATUS_STYLES: Record<
 };
 
 type VisitLike = {
-  store_name: string;
+  entry_type: WorkEntryType;
+  store_name: string | null;
   check_in_at: string;
   check_out_at: string | null;
 };
@@ -79,7 +81,7 @@ export const formatVisitList = (visits: VisitLike[]) =>
   visits
     .map(
       (visit) =>
-        `${visit.store_name} ${formatTime(visit.check_in_at)}–${formatTime(visit.check_out_at)}`,
+        `${getEntryTitle(visit)} ${formatTime(visit.check_in_at)}–${formatTime(visit.check_out_at)}`,
     )
     .join(" · ");
 
@@ -99,9 +101,11 @@ export const withDerivedStoreVisits = <T extends ActivityLike>(
   activities: T[],
   visits: VisitLike[],
 ): Array<T & { derived_visits?: string }> => {
-  if (!visits.length) return activities;
+  // Entries without a market say nothing about market visits.
+  const marketVisits = visits.filter((visit) => visit.entry_type === "market");
+  if (!marketVisits.length) return activities;
 
-  const visitText = formatVisitList(visits);
+  const visitText = formatVisitList(marketVisits);
   const hasStoreVisit = activities.some(
     (activity) => activity.activity_type === "store_visit",
   );

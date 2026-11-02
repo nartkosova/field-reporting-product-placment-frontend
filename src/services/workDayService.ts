@@ -12,6 +12,7 @@ import {
   DayAttendance,
   DayOverview,
 } from "../types/attendanceInterface";
+import { WorkEntryPayload } from "../utils/workEntry";
 
 const baseUrl = import.meta.env.VITE_BASE_URL;
 
@@ -130,11 +131,11 @@ const reopenDay = async (workLogDayId: number): Promise<DayAttendance> => {
 
 const startStoreVisit = async (
   workLogDayId: number,
-  storeId: number
+  entry: WorkEntryPayload
 ): Promise<DayAttendance> => {
   const response = await axios.post(
     `${baseUrl}/api/work-days/${workLogDayId}/visits`,
-    { store_id: storeId },
+    entry,
     authHeaders()
   );
   return response.data;
@@ -170,6 +171,35 @@ const uploadStoreVisitPhoto = async (
   return response.data;
 };
 
+const replaceStoreVisitPhoto = async (
+  workLogDayId: number,
+  storeVisitId: number,
+  photoId: number,
+  photo: File
+): Promise<DayAttendance> => {
+  const formData = new FormData();
+  formData.append("customName", `visit-${storeVisitId}-${Date.now()}`);
+  formData.append("photo", photo);
+  const response = await axios.put(
+    `${baseUrl}/api/work-days/${workLogDayId}/visits/${storeVisitId}/photos/${photoId}`,
+    formData,
+    authHeaders()
+  );
+  return response.data;
+};
+
+const deleteStoreVisitPhoto = async (
+  workLogDayId: number,
+  storeVisitId: number,
+  photoId: number
+): Promise<DayAttendance> => {
+  const response = await axios.delete(
+    `${baseUrl}/api/work-days/${workLogDayId}/visits/${storeVisitId}/photos/${photoId}`,
+    authHeaders()
+  );
+  return response.data;
+};
+
 const getDayOverview = async (date: string): Promise<DayOverview> => {
   const response = await axios.get(`${baseUrl}/api/work-days/report/overview`, {
     ...authHeaders(),
@@ -193,5 +223,7 @@ export default {
   startStoreVisit,
   endStoreVisit,
   uploadStoreVisitPhoto,
+  replaceStoreVisitPhoto,
+  deleteStoreVisitPhoto,
   getDayOverview,
 };

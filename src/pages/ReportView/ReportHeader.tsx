@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import podravkaFacingsService from "../../services/podravkaFacingsService";
 import userService from "../../services/userService";
+import { filterStoresByUsers } from "../../utils/storeFilters";
 import storeServices from "../../services/storeServices";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
@@ -103,12 +104,12 @@ const ReportHeader = () => {
   }));
 
   const filteredStores = useMemo(() => {
-    if (selectedUsers.includes("all") || selectedUsers.length === 0) {
+    if (selectedUsers.includes("all")) {
       return stores;
     }
 
-    return stores.filter((s) => selectedUsers.includes(String(s.user_id)));
-  }, [stores, selectedUsers]);
+    return filterStoresByUsers(stores, selectedUsers, users);
+  }, [stores, selectedUsers, users]);
 
   const filteredCategories = useMemo(() => {
     const cleanBU = selectedBU?.trim();

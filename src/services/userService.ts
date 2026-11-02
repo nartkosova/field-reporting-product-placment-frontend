@@ -67,6 +67,18 @@ const updateUser = async (
   await axios.put(`${baseUrl}/api/users/${id}`, data, config);
 };
 
+const updateFieldAccess = async (id: number, fieldAccess: boolean) => {
+  const token = getToken();
+  const config = {
+    headers: { Authorization: `Bearer ${token}` },
+  };
+  await axios.put(
+    `${baseUrl}/api/users/${id}/field-access`,
+    { field_access: fieldAccess },
+    config
+  );
+};
+
 export default {
   getAllUsers,
   getUserById,
@@ -75,4 +87,5 @@ export default {
   loginUser,
   deleteUser,
   updateUser,
+  updateFieldAccess,
 };

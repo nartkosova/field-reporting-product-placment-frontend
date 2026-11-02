@@ -4,7 +4,7 @@ import storeServices from "../../../services/storeServices";
 import { StoreInput } from "../../../types/storeInterface";
 import userService from "../../../services/userService";
 import { UserInput } from "../../../types/userInterface";
-import { userFields } from "./StoreFields";
+import { createStoreFields } from "./StoreFields";
 
 const CreateStorePage = () => {
   const [userOptions, setUserOptions] = useState<
@@ -36,15 +36,9 @@ const CreateStorePage = () => {
       store_category: data.store_category as string,
       store_channel: data.store_channel as string,
       sales_rep: data.sales_rep as string,
-      user_id: data.user_id as number,
+      user_ids: (data.user_ids as number[] | undefined) ?? [],
       store_code: data.store_code as number,
     };
-
-    Object.keys(payload).forEach((key) => {
-      if (Array.isArray(data[key])) {
-        console.warn(`Unexpected array value for key: ${key}`);
-      }
-    });
 
     await storeServices.createStore(payload);
   };
@@ -54,7 +48,7 @@ const CreateStorePage = () => {
       <div className="w-full max-w-2xl flex flex-col items-center justify-center flex-1 py-8">
         <CreateUpdateForm
           title="Krijo Dyqan të Ri"
-          fields={userFields({ userOptions })}
+          fields={createStoreFields({ userOptions })}
           onSubmit={handleCreate}
           submitText="Krijo Dyqan"
         />

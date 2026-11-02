@@ -12,6 +12,43 @@ const getStoresByUserId = async (userId: number) => {
   return response.data;
 };
 
+// Only the stores really assigned to the user, for managing assignments.
+const getAssignedStores = async (userId: number) => {
+  const token = getToken();
+  const response = await axios.get(
+    `${baseUrl}/api/stores/user/${userId}/assigned`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  return response.data;
+};
+
+const getStoreUsers = async (storeId: number) => {
+  const token = getToken();
+  const response = await axios.get(`${baseUrl}/api/stores/${storeId}/users`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};
+
+const assignUser = async (storeId: number, userId: number) => {
+  const token = getToken();
+  const response = await axios.post(
+    `${baseUrl}/api/stores/${storeId}/users/${userId}`,
+    {},
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  return response.data;
+};
+
+const unassignUser = async (storeId: number, userId: number) => {
+  const token = getToken();
+  const response = await axios.delete(
+    `${baseUrl}/api/stores/${storeId}/users/${userId}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  return response.data;
+};
+
 const getStoreById = async (store_id: number) => {
   const token = getToken();
 
@@ -131,6 +168,10 @@ const deleteStore = async (store_id: number) => {
 
 export default {
   getStoresByUserId,
+  getAssignedStores,
+  getStoreUsers,
+  assignUser,
+  unassignUser,
   getStoreById,
   getAllStores,
   getStoresWithUserId,

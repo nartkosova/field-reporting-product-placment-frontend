@@ -6,7 +6,7 @@ import { removeOldestQuery } from "@tanstack/react-query-persist-client";
 const HOUR = 60 * 60 * 1000;
 
 // Bump when a cached response shape changes, so old caches are discarded.
-export const CACHE_BUSTER = "1";
+export const CACHE_BUSTER = "2";
 export const CACHE_MAX_AGE = 12 * HOUR;
 
 export const queryClient = new QueryClient({

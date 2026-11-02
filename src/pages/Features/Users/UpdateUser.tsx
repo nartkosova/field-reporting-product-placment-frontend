@@ -4,6 +4,8 @@ import userService from "../../../services/userService";
 import { CreateUpdateForm } from "../../../components/CreateBaseForm/CreateUpdateBaseForm";
 import { AxiosError } from "axios";
 import { updateUserFields } from "./userFields";
+import UserStoresSection from "./UserStoresSection";
+import FieldAccessToggle from "./FieldAccessToggle";
 
 import LoadingSpinner from "../../../components/LoadingSpinner/LoadingSpinner";
 import { toast } from "../../../components/Toast/toast";
@@ -13,6 +15,7 @@ const UpdateUser = () => {
   const [initialValues, setInitialValues] = useState<Record<string, string>>(
     {}
   );
+  const [fieldAccess, setFieldAccess] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -24,6 +27,7 @@ const UpdateUser = () => {
           role: user.role,
           password: "", // password cannot be prefilled for security
         });
+        setFieldAccess(Boolean(user.field_access));
       } catch (err) {
         console.error("Failed to load user", err);
         const axiosError = err as AxiosError<{ error: string }>;
@@ -60,17 +64,33 @@ const UpdateUser = () => {
 
   return (
     <div className="w-full flex items-center justify-center bg-black p-0 sm:p-0">
-      <div className="max-w-2xl w-full">
+      <div className="max-w-2xl w-full flex flex-col gap-6">
         {loading ? (
           <LoadingSpinner className="mt-10" />
         ) : (
-          <CreateUpdateForm
-            title="Përditëso Përdoruesin"
-            fields={updateUserFields}
-            initialValues={initialValues}
-            onSubmit={handleUpdate}
-            submitText="Vazhdo"
-          />
+          <>
+            {initialValues.role && (
+              <>
+                <UserStoresSection
+                  userId={Number(id)}
+                  role={initialValues.role}
+                />
+                {initialValues.role === "admin" && (
+                  <FieldAccessToggle
+                    userId={Number(id)}
+                    initialValue={fieldAccess}
+                  />
+                )}
+              </>
+            )}
+            <CreateUpdateForm
+              title="Përditëso Përdoruesin"
+              fields={updateUserFields}
+              initialValues={initialValues}
+              onSubmit={handleUpdate}
+              submitText="Vazhdo"
+            />
+          </>
         )}
       </div>
     </div>

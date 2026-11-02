@@ -16,9 +16,8 @@ import { isOnline } from "../../utils/cacheManager";
 const HomePage: React.FC = () => {
   const { user, userRole } = useUser();
   const isAdmin = userRole === "admin";
-  // Florina keeps her admin role, but also needs the field-work workspace.
-  const canUseEmployeeWorkspace =
-    !isAdmin || user?.user.trim().toLocaleLowerCase() === "florina";
+  // Admins with field access get the field-work workspace too.
+  const canUseEmployeeWorkspace = !isAdmin || Boolean(user?.field_access);
   const selectedStore = useSelectedStore();
   const activeWorkDay = useActiveWorkDay();
   const hasActiveWorkingDay =

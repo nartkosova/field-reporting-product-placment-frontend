@@ -12,6 +12,8 @@ import {
   WorkDayStoreVisit,
 } from "../../types/workDayInterface";
 import { formatTime } from "../../utils/attendance";
+import { getEntryTitle } from "../../utils/workEntry";
+import { EntryTypeBadge } from "../../components/EntryTypeSelector/EntryTypeBadge";
 import {
   setActiveWorkDay,
   useActiveWorkDay,
@@ -78,13 +80,28 @@ const StoreVisitList = ({ visits }: { visits: WorkDayStoreVisit[] }) => (
     {visits.map((visit) => (
       <li
         key={visit.store_visit_id}
-        className="flex justify-between gap-3 text-neutral-300"
+        className="flex flex-wrap justify-between gap-x-3 text-neutral-300"
       >
-        <span>{visit.store_name}</span>
+        <span>
+          {visit.entry_type === "market" ? (
+            getEntryTitle(visit)
+          ) : (
+            <EntryTypeBadge type={visit.entry_type} />
+          )}
+        </span>
         <span className="tabular-nums text-neutral-400">
           {formatTime(visit.check_in_at)} –{" "}
-          {visit.check_out_at ? formatTime(visit.check_out_at) : "në market"}
+          {visit.check_out_at
+            ? formatTime(visit.check_out_at)
+            : visit.entry_type === "market"
+              ? "në market"
+              : "në vazhdim"}
         </span>
+        {visit.reason && (
+          <span className="w-full text-neutral-400">
+            Arsyeja: {visit.reason}
+          </span>
+        )}
       </li>
     ))}
   </ul>
@@ -274,7 +291,13 @@ export const EmployeeWorkDayCard = () => {
   const isWorkDay = form.status === "planned_work";
   // Store check-ins prove the market visits, so they mark "Vizite ne Market"
   // as done instead of a checkbox the employee ticks by hand.
-  const storeVisits = selectedDay?.store_visits ?? [];
+  const workEntries = selectedDay?.store_visits ?? [];
+  const storeVisits = workEntries.filter(
+    (entry) => entry.entry_type === "market",
+  );
+  const otherEntries = workEntries.filter(
+    (entry) => entry.entry_type !== "market",
+  );
   const hasPlannedStoreVisit = form.activities.some(
     (activity) => activity.activity_type === "store_visit",
   );
@@ -906,6 +929,14 @@ export const EmployeeWorkDayCard = () => {
                             </span>
                           </p>
                           <StoreVisitList visits={storeVisits} />
+                        </div>
+                      )}
+                      {otherEntries.length > 0 && (
+                        <div className="border border-neutral-800 rounded-xl p-3 space-y-2">
+                          <p className="text-sm text-gray-200">
+                            Punë jashtë marketit
+                          </p>
+                          <StoreVisitList visits={otherEntries} />
                         </div>
                       )}
                       {form.activities.map((activity, index) => (

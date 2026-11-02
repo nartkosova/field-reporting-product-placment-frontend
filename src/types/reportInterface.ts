@@ -1,12 +1,13 @@
 export interface User {
   user_id: string | number;
   user: string;
+  role?: string;
 }
 
 export interface Store {
   store_id: string | number;
   store_name: string;
-  user_id: string | number;
+  user_ids: number[];
 }
 
 export interface Facing {

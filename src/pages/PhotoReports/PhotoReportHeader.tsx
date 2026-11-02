@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import photoService from "../../services/photoService";
 import userService from "../../services/userService";
+import { filterStoresByUsers } from "../../utils/storeFilters";
 import storeService from "../../services/storeServices";
 import GenericReportHeader from "../../components/BaseTableHeader/BaseTableHeader";
 import {
@@ -45,15 +46,10 @@ const PhotoReportHeader = () => {
     label: u.user,
   }));
 
-  const filteredStores = useMemo(() => {
-    if (selectedUsers.length === 0) {
-      return stores;
-    }
-
-    return stores.filter((store) =>
-      selectedUsers.includes(String(store.user_id)),
-    );
-  }, [stores, selectedUsers]);
+  const filteredStores = useMemo(
+    () => filterStoresByUsers(stores, selectedUsers, users),
+    [stores, selectedUsers, users],
+  );
 
   const storeOptions = filteredStores.map((s) => ({
     value: String(s.store_id),

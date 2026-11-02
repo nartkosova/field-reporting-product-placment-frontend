@@ -7,6 +7,7 @@ import { DetailedWorkDayReportRow } from "../../types/workDayReportInterface";
 import { WORK_LOG_STATUS_OPTIONS } from "../../types/workDayInterface";
 import WorkDayReportTable from "./WorkDayReportTable";
 import { withDerivedStoreVisits, FLAG_LABELS, STATUS_STYLES, formatMinutes, formatTime } from "../../utils/attendance";
+import { getEntryTitle } from "../../utils/workEntry";
 
 const getStatusLabel = (status: (typeof WORK_LOG_STATUS_OPTIONS)[number]["value"]) => {
   switch (status) {
@@ -44,6 +45,8 @@ const exportCsv = (rows: DetailedWorkDayReportRow[]) => {
     "Check-out",
     "Ore pune",
     "Ne market",
+    "Pune tjeter",
+    "Pune private",
     "Vizita",
     "Vizita me foto",
     "Paralajmerime",
@@ -77,14 +80,18 @@ const exportCsv = (rows: DetailedWorkDayReportRow[]) => {
       : "-",
     formatMinutes(row.verification?.worked_minutes),
     row.verification ? formatMinutes(row.verification.in_store_minutes) : "",
+    row.verification ? formatMinutes(row.verification.other_work_minutes) : "",
+    row.verification ? formatMinutes(row.verification.private_work_minutes) : "",
     row.verification?.visit_count ?? "",
     row.verification?.photo_visit_count ?? "",
     (row.verification?.flags || []).map((flag) => FLAG_LABELS[flag]).join(", "),
     (row.verification?.visits || [])
       .map(
         (visit) =>
-          `${formatTime(visit.check_in_at)}-${formatTime(visit.check_out_at)} ${visit.store_name} (foto: ${
-            visit.photos.map((photo) => photo.photo_url).join(" ") || "-"
+          `${formatTime(visit.check_in_at)}-${formatTime(visit.check_out_at)} ${getEntryTitle(visit)} (${
+            visit.entry_type === "market"
+              ? `foto: ${visit.photos.map((photo) => photo.photo_url).join(" ") || "-"}`
+              : `arsyeja: ${visit.reason || "-"}`
           })`
       )
       .join(" | "),

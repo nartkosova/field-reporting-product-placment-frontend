@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Select from "react-select";
-import { EntityList } from "../../../components/EntityList/EntityList";
+import { Entity, EntityList } from "../../../components/EntityList/EntityList";
 import storeServices from "../../../services/storeServices";
 import { Store } from "../../../types/storeInterface";
 import darkSelectStyles from "../../../utils/darkSelectStyles";
@@ -25,7 +25,7 @@ const Stores = () => {
           />
         </div>
 
-        <EntityList
+        <EntityList<Entity & { assigned_users?: string | null }>
           title="Lista e Dyqaneve"
           fetchAll={async () => {
             const stores = await storeServices.getAllStores(channel);
@@ -33,9 +33,15 @@ const Stores = () => {
               id: s.store_id,
               name: s.store_name,
               category: s.store_category,
+              assigned_users: s.assigned_users,
             }));
           }}
           editPath="/settings/edit/store"
+          renderDetails={(store) => (
+            <span className="text-xs text-gray-400">
+              {store.assigned_users || "Pa përdorues"}
+            </span>
+          )}
           onDelete={storeServices.deleteStore}
           itemLabel="dyqanin"
         />
