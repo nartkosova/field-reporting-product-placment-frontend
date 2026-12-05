@@ -1,4 +1,5 @@
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import storeServices from "../../services/storeServices";
 import { AxiosError } from "axios";
 import workDayService from "../../services/workDayService";
 import { DayAttendance } from "../../types/attendanceInterface";
@@ -69,6 +70,32 @@ export const FieldAttendancePanel = ({
     },
     [onOpenVisitChange]
   );
+
+  // The check-in lives on the server, but the selected store only in this
+  // browser (logout clears it). When a market visit is open, select its store
+  // so PPL/Foto/Mungesat unlock again. Once per visit, so picking another
+  // store by hand afterwards isn't overridden on every refresh.
+  const restoredVisitRef = useRef<number | null>(null);
+  const openMarketVisit =
+    attendance?.open_visit?.entry_type === "market" ? attendance.open_visit : null;
+
+  useEffect(() => {
+    if (!openMarketVisit?.store_id) return;
+    if (restoredVisitRef.current === openMarketVisit.store_visit_id) return;
+    restoredVisitRef.current = openMarketVisit.store_visit_id;
+    if (selectedStore?.store_id === openMarketVisit.store_id) return;
+
+    storeServices
+      .getStoreById(openMarketVisit.store_id)
+      .then((store: Store | undefined) => {
+        if (!store?.store_id) return;
+        localStorage.setItem("selectedStore", JSON.stringify(store));
+        window.dispatchEvent(new Event("selectedStoreChanged"));
+      })
+      .catch(() => {
+        // Offline without a cached copy: the user can still pick it by hand.
+      });
+  }, [openMarketVisit?.store_id, openMarketVisit?.store_visit_id, selectedStore?.store_id]);
 
   useEffect(() => {
     let ignore = false;

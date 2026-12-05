@@ -35,3 +35,20 @@ export interface DetailedWorkDayReportRow {
   }>;
   verification: DayVerification | null;
 }
+
+// Totals over every row matching the report filters (not just the page).
+export interface DetailedWorkDayReportSummary {
+  user_count: number;
+  kilometers_driven: number;
+  fuel_liters: number;
+  fuel_cost: number;
+  other_travel_cost: number;
+  fuel_entries: number;
+  status_counts: Partial<Record<string, number>>;
+}
+
+export interface DetailedWorkDayReportResponse {
+  data: DetailedWorkDayReportRow[];
+  total: number;
+  summary?: DetailedWorkDayReportSummary;
+}

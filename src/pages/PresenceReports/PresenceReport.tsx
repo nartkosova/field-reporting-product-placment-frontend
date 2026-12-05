@@ -1,3 +1,4 @@
+import { useResizableTable } from "../../hooks/useResizableTable";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useMemo, useState, useCallback } from "react";
 import { saveAs } from "file-saver";
@@ -22,6 +23,7 @@ interface PresenceReportResponse {
 }
 
 const PresenceReport = () => {
+  const resizableTableRef = useResizableTable<HTMLTableElement>();
   const { user, userRole } = useUser();
 
   // 1. Use the custom hook to fetch categories
@@ -93,7 +95,7 @@ const PresenceReport = () => {
     return (
       <div className="w-full bg-neutral-900/60 border border-neutral-800 rounded-2xl shadow-lg overflow-hidden z-0 relative">
         <div className="w-full overflow-x-auto">
-          <table className="min-w-full text-sm text-left text-neutral-200 border-separate border-spacing-0">
+          <table ref={resizableTableRef} className="min-w-full text-sm text-left text-neutral-200 border-separate border-spacing-0">
             <thead className="bg-neutral-900 text-neutral-400 uppercase text-xs">
               <tr>
                 <th

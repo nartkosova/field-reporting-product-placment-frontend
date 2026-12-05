@@ -1,3 +1,4 @@
+import { useResizableTable } from "../../hooks/useResizableTable";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { REPORT_STALE_TIME } from "../../lib/queryClient";
@@ -125,6 +126,7 @@ const NO_EMPLOYEES: EmployeeBreakdownRow[] = [];
 const NO_CATEGORIES: BreakdownRow[] = [];
 
 const Dashboard = () => {
+  const resizableTableRef = useResizableTable<HTMLTableElement>();
   const { userRole } = useUser();
   const isAdmin = userRole === "admin";
 
@@ -506,7 +508,7 @@ const Dashboard = () => {
             Markete pa asnjë foto apo facing në periudhën e zgjedhur.
           </p>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left text-neutral-300">
+            <table ref={resizableTableRef} className="w-full text-sm text-left text-neutral-300">
               <thead className="text-neutral-400 border-b border-neutral-800">
                 <tr>
                   <th className="py-2 pr-4">Marketi</th>

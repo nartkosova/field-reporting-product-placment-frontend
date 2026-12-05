@@ -3,7 +3,9 @@ import { AxiosError } from "axios";
 import workDayService from "../../services/workDayService";
 import {
   WORK_ACTIVITY_TYPE_OPTIONS,
-  WORK_LOG_STATUS_OPTIONS,
+  VISIBLE_WORK_LOG_STATUS_OPTIONS,
+  isWorkingStatus,
+  getWorkLogStatusLabel,
   WorkActivityType,
   WorkLogActivityInput,
   WorkLogDay,
@@ -146,7 +148,7 @@ const buildPayload = (
   selectedDate: string,
   form: WorkDayFormState
 ): WorkLogDayInput => {
-  const isWorkDay = form.status === "planned_work";
+  const isWorkDay = isWorkingStatus(form.status);
   const startKm = parseNumber(form.start_kilometers);
   const endKm = parseNumber(form.end_kilometers);
   const kilometersDriven =
@@ -212,18 +214,7 @@ const inputClass =
 const sectionClass =
   "w-full bg-neutral-900 p-6 border border-neutral-800 rounded-2xl shadow-lg space-y-4";
 
-const getStatusLabel = (status: WorkLogStatus) => {
-  switch (status) {
-    case "planned_work":
-      return "Ditë Pune";
-    case "vacation":
-      return "Pushim";
-    case "sick_day":
-      return "Ditë Sëmundjeje";
-    default:
-      return "Tjetër";
-  }
-};
+const getStatusLabel = getWorkLogStatusLabel;
 
 const getActivityLabel = (type: WorkActivityType) => {
   switch (type) {
@@ -248,7 +239,7 @@ const WorkDayPage = () => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [hasLoadedDay, setHasLoadedDay] = useState(false);
 
-  const isWorkDay = form.status === "planned_work";
+  const isWorkDay = isWorkingStatus(form.status);
   const isToday = selectedDate === todayIso();
 
   const kilometersDriven = useMemo(() => {
@@ -602,7 +593,7 @@ const WorkDayPage = () => {
                   }
                   className={inputClass}
                 >
-                  {WORK_LOG_STATUS_OPTIONS.map((option) => (
+                  {VISIBLE_WORK_LOG_STATUS_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>
                       {getStatusLabel(option.value)}
                     </option>

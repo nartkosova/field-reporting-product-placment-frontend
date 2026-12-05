@@ -7,6 +7,7 @@ type SubmitButtonProps = {
   loadingLabel?: string;
   className?: string;
   variant?: ButtonVariant;
+  disabled?: boolean;
 };
 
 const SubmitButton: React.FC<SubmitButtonProps> = ({
@@ -15,6 +16,7 @@ const SubmitButton: React.FC<SubmitButtonProps> = ({
   loadingLabel = "Duke u ngarkuar...",
   className = "",
   variant = "primary",
+  disabled = false,
 }) => {
   const variantClasses = {
     primary: "bg-neutral-800 hover:bg-neutral-700 border-neutral-700",
@@ -26,7 +28,7 @@ const SubmitButton: React.FC<SubmitButtonProps> = ({
   return (
     <button
       type="submit"
-      disabled={loading}
+      disabled={loading || disabled}
       className={`text-white px-4 h-full py-2 w-full rounded-lg border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${variantClasses[variant]} ${className}`}
     >
       {loading ? (

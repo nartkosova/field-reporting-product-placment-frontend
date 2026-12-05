@@ -12,6 +12,7 @@ import { FieldAttendancePanel } from "./FieldAttendancePanel";
 import AdminTodayDashboard from "./AdminTodayDashboard";
 import { getLocalDateIso } from "../../utils/utils";
 import { isOnline } from "../../utils/cacheManager";
+import { isWorkingStatus } from "../../types/workDayInterface";
 
 const HomePage: React.FC = () => {
   const { user, userRole } = useUser();
@@ -21,7 +22,7 @@ const HomePage: React.FC = () => {
   const selectedStore = useSelectedStore();
   const activeWorkDay = useActiveWorkDay();
   const hasActiveWorkingDay =
-    activeWorkDay?.work_date && activeWorkDay.status === "planned_work";
+    activeWorkDay?.work_date && isWorkingStatus(activeWorkDay.status);
   // Check-ins only apply to today's saved day; offline days fall back to
   // the old flow and are flagged in the admin report instead.
   const attendanceDayId =

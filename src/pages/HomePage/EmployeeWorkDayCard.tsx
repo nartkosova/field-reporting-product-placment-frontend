@@ -9,6 +9,10 @@ import {
   WorkLogDay,
   WorkLogDayInput,
   WorkLogStatus,
+  VISIBLE_WORK_LOG_STATUS_OPTIONS,
+  isWorkingStatus,
+  getWorkLogStatusBadge,
+  getWorkLogStatusLabel,
   WorkDayStoreVisit,
 } from "../../types/workDayInterface";
 import { formatTime } from "../../utils/attendance";
@@ -20,11 +24,8 @@ import {
 } from "../../hooks/useActiveWorkDay";
 import LoadingSpinner from "../../components/LoadingSpinner/LoadingSpinner";
 import SubmitButton from "../../components/Buttons/SubmitButton";
-import Select from "react-select";
-import darkSelectStyles from "../../utils/darkSelectStyles";
 import { useUser } from "../../hooks/useUser";
 import ActionButton from "../../components/Buttons/ActionButtons";
-import DateRangePicker from "../../components/DateRangePicker/DateRangePicker";
 import { isOnline } from "../../utils/cacheManager";
 import { getLocalDateIso } from "../../utils/utils";
 import { getQueuedWorkDayByDate, queueWorkDay } from "../../db/db";
@@ -119,17 +120,9 @@ const emptyActivity = () => ({
 const inputClass =
   "border border-neutral-700 bg-neutral-900 text-white p-2 rounded focus:outline-none focus:ring-2 focus:ring-neutral-600 placeholder-gray-500";
 
-const statusOptions: { value: WorkLogStatus; label: string }[] = [
-  { value: "planned_work", label: "Ditë Pune" },
-  { value: "vacation", label: "Pushim" },
-  { value: "sick_day", label: "Ditë Sëmundjeje" },
-  { value: "other", label: "Tjetër" },
-];
+const statusOptions: { value: WorkLogStatus; label: string }[] =
+  VISIBLE_WORK_LOG_STATUS_OPTIONS.map(({ value, label }) => ({ value, label }));
 
-const statusSelectOptions = statusOptions.map((option) => ({
-  value: option.value,
-  label: option.label,
-}));
 
 const parseNumber = (value: string) => {
   if (!value.trim()) return null;
@@ -137,7 +130,17 @@ const parseNumber = (value: string) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-const parseIsoDate = (value: string) => (value ? new Date(value) : null);
+// "e premte, 5 dhjetor 2026" – parsed as a local date so it can't shift a day.
+const formatLongDate = (isoDate: string) => {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  if (!year || !month || !day) return isoDate;
+  return new Intl.DateTimeFormat("sq-AL", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(year, month - 1, day));
+};
 
 const getErrorMessage = (error: unknown) => {
   const axiosError = error as AxiosError<{ error?: string; message?: string }>;
@@ -221,7 +224,7 @@ const buildPayload = (
   selectedDate: string,
   form: StarterFormState,
 ): WorkLogDayInput => {
-  const isWorkDay = form.status === "planned_work";
+  const isWorkDay = isWorkingStatus(form.status);
   const startKm = parseNumber(form.start_kilometers);
   const endKm = parseNumber(form.end_kilometers);
   const kilometersDriven =
@@ -243,9 +246,10 @@ const buildPayload = (
     ? form.activities
         .filter(
           (activity) =>
-            activity.activity_type === "store_visit" ||
-            activity.activity_type === "ppl" ||
-            activity.activity_type === "photo_report",
+            (activity.activity_type === "store_visit" ||
+              activity.activity_type === "ppl" ||
+              activity.activity_type === "photo_report") &&
+            (activity.planned || activity.completed || activity.note.trim()),
         )
         .map((activity) => ({
           activity_type: activity.activity_type,
@@ -276,9 +280,9 @@ export const EmployeeWorkDayCard = () => {
   const { userId } = useUser();
   const activeWorkDay = useActiveWorkDay();
   const todayDate = getLocalDateIso();
-  const [selectedDate, setSelectedDate] = useState(
-    () => activeWorkDay?.work_date || "",
-  );
+  // Always open on today; other dates are one tap away.
+  const [selectedDate, setSelectedDate] = useState(todayDate);
+  const [showDetails, setShowDetails] = useState(false);
   const [selectedDay, setSelectedDay] = useState<WorkLogDay | null>(null);
   const [form, setForm] = useState<StarterFormState>(createDefaultForm);
   const [isLoading, setIsLoading] = useState(false);
@@ -288,7 +292,7 @@ export const EmployeeWorkDayCard = () => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const prefilledKilometersDateRef = useRef<string | null>(null);
 
-  const isWorkDay = form.status === "planned_work";
+  const isWorkDay = isWorkingStatus(form.status);
   // Store check-ins prove the market visits, so they mark "Vizite ne Market"
   // as done instead of a checkbox the employee ticks by hand.
   const workEntries = selectedDay?.store_visits ?? [];
@@ -297,9 +301,6 @@ export const EmployeeWorkDayCard = () => {
   );
   const otherEntries = workEntries.filter(
     (entry) => entry.entry_type !== "market",
-  );
-  const hasPlannedStoreVisit = form.activities.some(
-    (activity) => activity.activity_type === "store_visit",
   );
   const hasWorkDayStarterData = Boolean(
     isWorkDay && form.plan.trim() && form.start_kilometers.trim(),
@@ -311,12 +312,6 @@ export const EmployeeWorkDayCard = () => {
     );
   }, [form, selectedDay]);
   const shouldExposeTodayActions = selectedDate === todayDate;
-
-  useEffect(() => {
-    if (!selectedDate && activeWorkDay?.work_date) {
-      setSelectedDate(activeWorkDay.work_date);
-    }
-  }, [activeWorkDay?.work_date, selectedDate]);
 
   useEffect(() => {
     if (!selectedDate) {
@@ -332,7 +327,6 @@ export const EmployeeWorkDayCard = () => {
     const loadDay = async () => {
       setIsLoading(true);
       setScreenError(null);
-      setSuccessMessage(null);
 
       try {
         const queuedDay = !isOnline()
@@ -351,7 +345,7 @@ export const EmployeeWorkDayCard = () => {
           setForm(mapDayToStarterForm(offlineDay));
           if (shouldExposeTodayActions) {
             setActiveWorkDay(
-              offlineDay.status === "planned_work"
+              isWorkingStatus(offlineDay.status)
                 ? {
                     user_id: userId ?? offlineDay.user_id,
                     work_log_day_id: offlineDay.work_log_day_id || null,
@@ -362,7 +356,6 @@ export const EmployeeWorkDayCard = () => {
                 : null,
             );
           }
-          setSuccessMessage("Dita offline u ngarkua nga pajisja.");
           return;
         }
 
@@ -383,7 +376,7 @@ export const EmployeeWorkDayCard = () => {
           setForm(mapDayToStarterForm(detail));
           if (shouldExposeTodayActions) {
             setActiveWorkDay(
-              detail.status === "planned_work"
+              isWorkingStatus(detail.status)
                 ? {
                     user_id: detail.user_id,
                     work_log_day_id: detail.work_log_day_id,
@@ -394,7 +387,6 @@ export const EmployeeWorkDayCard = () => {
                 : null,
             );
           }
-          setSuccessMessage("Dita ekziston. Mund ta vazhdosh.");
         } else {
           setSelectedDay(null);
           setForm(createDefaultForm());
@@ -544,7 +536,7 @@ export const EmployeeWorkDayCard = () => {
           status: payload.status ?? "planned_work",
           selected_at: new Date().toISOString(),
         });
-        setSuccessMessage("Dita u ruajt offline dhe do sinkronizohet më vonë.");
+        setSuccessMessage("U ruajt në pajisje – do dërgohet kur të ketë internet.");
         return;
       }
 
@@ -567,8 +559,10 @@ export const EmployeeWorkDayCard = () => {
       });
       setSuccessMessage(
         selectedDay
-          ? "Dita u përditësua me sukses."
-          : "Dita u krijua me sukses. Tani vazhdo me PPL ose foto.",
+          ? "Ndryshimet u ruajtën."
+          : isWorkingStatus(response.status)
+            ? "Dita filloi. Zgjidh marketin më poshtë dhe vazhdo."
+            : "Dita u ruajt.",
       );
     } catch (error) {
       setScreenError(getErrorMessage(error));
@@ -577,29 +571,135 @@ export const EmployeeWorkDayCard = () => {
     }
   };
 
+  const yesterdayDate = (() => {
+    const date = new Date(`${todayDate}T00:00:00`);
+    date.setDate(date.getDate() - 1);
+    return getLocalDateIso(date);
+  })();
+
+  const changeDate = (date: string) => {
+    if (!date || date === selectedDate) return;
+    setSelectedDate(date);
+    setShowDetails(false);
+    setSuccessMessage(null);
+  };
+
+  const getActivity = (type: WorkActivityType) =>
+    form.activities.find((activity) => activity.activity_type === type);
+
+  const updateActivity = (
+    type: WorkActivityType,
+    patch: Partial<StarterFormState["activities"][number]>,
+  ) =>
+    setForm((prev) => {
+      const exists = prev.activities.some((a) => a.activity_type === type);
+      return {
+        ...prev,
+        activities: exists
+          ? prev.activities.map((a) =>
+              a.activity_type === type ? { ...a, ...patch } : a,
+            )
+          : [
+              ...prev.activities,
+              { ...emptyActivity(), activity_type: type, planned: false, ...patch },
+            ],
+      };
+    });
+
+  const updateCity = (index: number, patch: Partial<StarterFormState["cities"][number]>) =>
+    setForm((prev) => ({
+      ...prev,
+      cities: prev.cities.map((city, itemIndex) =>
+        itemIndex === index ? { ...city, ...patch } : city,
+      ),
+    }));
+
+  const startKm = parseNumber(form.start_kilometers);
+  const endKm = parseNumber(form.end_kilometers);
+  const drivenKm =
+    startKm !== null && endKm !== null && endKm >= startKm ? endKm - startKm : null;
+  const endKmTooLow = startKm !== null && endKm !== null && endKm < startKm;
+  const isSavedWorkDay = Boolean(selectedDay && isWorkDay && hasWorkDayStarterData);
+  // A started day collapses to a summary so the home page stays short.
+  const collapsed = isSavedWorkDay && !hasUnsavedChanges && !showDetails;
+  const visitedCities = form.cities.filter((city) => city.city_name.trim()).length;
+
+  const statusChipClass = (active: boolean) =>
+    `rounded-xl border px-3 py-2 text-sm transition-colors ${
+      active
+        ? "border-white bg-white text-black font-semibold"
+        : "border-neutral-700 bg-neutral-900 text-neutral-200 hover:bg-neutral-800"
+    }`;
+
+  const dateChipClass = (active: boolean) =>
+    `rounded-full border px-4 py-1.5 text-sm transition-colors ${
+      active
+        ? "border-white bg-white text-black font-semibold"
+        : "border-neutral-700 bg-neutral-900 text-neutral-200 hover:bg-neutral-800"
+    }`;
+
+  const toggleClass = (active: boolean, tone: "plan" | "done") =>
+    `rounded-full border px-3 py-1 text-xs transition-colors ${
+      active
+        ? tone === "done"
+          ? "border-green-600 bg-green-950/60 text-green-300"
+          : "border-sky-600 bg-sky-950/60 text-sky-300"
+        : "border-neutral-700 text-neutral-400 hover:bg-neutral-800"
+    }`;
+
   return (
     <div className="card w-full space-y-4">
-      <h2 className="text-2xl font-bold text-white">Dita e Punës</h2>
-      <p className="text-gray-300">
-        Zgjidhni datën dhe llojin e ditës. Për ditë pune, plotësoni planin dhe
-        kilometrazhin fillestar. Për pushim ose mungesë, plotësoni arsyen.
-      </p>
-
-      <div className="space-y-2">
-        <label className="block mb-2 font-medium text-gray-200">Data</label>
-        <div className="flex items-center gap-3">
-          <DateRangePicker
-            startDate={parseIsoDate(selectedDate)}
-            endDate={parseIsoDate(selectedDate)}
-            mode="single"
-            onChange={([start]) => {
-              setSelectedDate(start ? start.toISOString().split("T")[0] : "");
-            }}
-          />
-          <div className="flex-1 border border-neutral-700 bg-neutral-900 text-white p-2 rounded min-h-[42px] flex items-center">
-            {selectedDate || "Zgjidh datën"}
-          </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-bold text-white">Dita e Punës</h2>
+          <p className="mt-0.5 text-sm capitalize text-neutral-400">
+            {formatLongDate(selectedDate)}
+            {selectedDate === todayDate && " · sot"}
+          </p>
         </div>
+        {selectedDay && (
+          <span
+            className={`rounded-full border px-3 py-1 text-xs ${getWorkLogStatusBadge(
+              selectedDay.status,
+            )}`}
+          >
+            {getWorkLogStatusLabel(selectedDay.status)}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={dateChipClass(selectedDate === todayDate)}
+          onClick={() => changeDate(todayDate)}
+        >
+          Sot
+        </button>
+        <button
+          type="button"
+          className={dateChipClass(selectedDate === yesterdayDate)}
+          onClick={() => changeDate(yesterdayDate)}
+        >
+          Dje
+        </button>
+        <label
+          className={`${dateChipClass(
+            selectedDate !== todayDate && selectedDate !== yesterdayDate,
+          )} relative cursor-pointer`}
+        >
+          {selectedDate !== todayDate && selectedDate !== yesterdayDate
+            ? selectedDate
+            : "Tjetër datë"}
+          <input
+            type="date"
+            value={selectedDate}
+            max={todayDate}
+            onChange={(event) => changeDate(event.target.value)}
+            className="absolute inset-0 cursor-pointer opacity-0"
+            aria-label="Zgjidh datën"
+          />
+        </label>
       </div>
 
       {isLoading && (
@@ -612,516 +712,353 @@ export const EmployeeWorkDayCard = () => {
 
       {successMessage && <div className="notice-success">{successMessage}</div>}
 
-      {!isLoading && selectedDate && (
+      {!isLoading && collapsed && (
+        <div className="card-inset space-y-3">
+          <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div>
+              <p className="text-xs text-neutral-500">KM fillestar</p>
+              <p className="font-semibold text-white tabular-nums">
+                {form.start_kilometers || "-"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-neutral-500">KM përfundimtar</p>
+              <p className="font-semibold text-white tabular-nums">
+                {form.end_kilometers || "–"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-neutral-500">Vizita në market</p>
+              <p className="font-semibold text-white tabular-nums">{storeVisits.length}</p>
+            </div>
+            <div>
+              <p className="text-xs text-neutral-500">Qytete</p>
+              <p className="font-semibold text-white tabular-nums">{visitedCities}</p>
+            </div>
+          </div>
+          <p className="line-clamp-2 text-sm text-neutral-300" title={form.plan}>
+            <span className="text-neutral-500">Plani: </span>
+            {form.plan}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <ActionButton
+              onClick={() => setShowDetails(true)}
+              variant="secondary"
+              scrollToTop={false}
+            >
+              {form.end_kilometers ? "Shiko / edito ditën" : "Mbyll ditën (KM, karburant, përmbledhje)"}
+            </ActionButton>
+          </div>
+        </div>
+      )}
+
+      {!isLoading && !collapsed && selectedDate && (
         <form onSubmit={saveStarterData} className="space-y-4">
-          <div className="card-inset relative space-y-2">
-            <label className="block mb-2 font-medium text-gray-200">
-              Eventi
-            </label>
-            <Select
-              options={statusSelectOptions}
-              value={
-                statusSelectOptions.find(
-                  (option) => option.value === form.status,
-                ) || null
-              }
-              onChange={(selected) =>
-                setForm((prev) => ({
-                  ...prev,
-                  status: (selected?.value as WorkLogStatus) || "planned_work",
-                }))
-              }
-              isClearable={false}
-              className="react-select-container"
-              classNamePrefix="react-select"
-              styles={darkSelectStyles}
-            />
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-gray-200">Çfarë dite është?</p>
+            <div className="flex flex-wrap gap-2">
+              {statusOptions.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={statusChipClass(form.status === option.value)}
+                  onClick={() => setForm((prev) => ({ ...prev, status: option.value }))}
+                  aria-pressed={form.status === option.value}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {isWorkDay ? (
             <>
-              <div className="card-inset relative space-y-2">
-                <label className="block mb-2 font-medium text-gray-200">
-                  Plani
-                </label>
-                <textarea
-                  value={form.plan}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, plan: event.target.value }))
-                  }
-                  placeholder="Plani i ditës"
-                  className={`w-full ${inputClass} min-h-24`}
-                />
-                <p className="text-sm text-neutral-400">
-                  Shkruaj planin e ditës. Bashkë me kilometrazhin fillestar, kjo
-                  hap qytetet, aktivitetet, kostot dhe përmbledhjen.
-                </p>
-              </div>
-
-              <div className="card-inset relative space-y-2">
-                <label className="block mb-2 font-medium text-gray-200">
-                  Kilometrazhi fillestar
-                </label>
-                <input
-                  value={form.start_kilometers}
-                  onChange={(event) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      start_kilometers: event.target.value,
-                    }))
-                  }
-                  placeholder="Kilometrazhi fillestar"
-                  className={`w-full ${inputClass}`}
-                />
-                {isLoadingKilometers && !form.start_kilometers.trim() && (
-                  <p className="text-xs text-neutral-400">
-                    Duke kërkuar kilometrazhin e fundit...
-                  </p>
-                )}
-              </div>
-
-              {!hasWorkDayStarterData && (
-                <div className="rounded-xl border border-amber-800/70 bg-amber-950/30 px-4 py-3 text-sm text-amber-100">
-                  <p className="font-semibold">Plotëso hapat fillestarë</p>
-                  <p className="mt-1 text-amber-200/80">
-                    Plotëso planin dhe kilometrazhin fillestar për të vazhduar
-                    me të dhënat e detajuara të ditës.
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                    <span
-                      className={
-                        form.plan.trim() ? "text-green-300" : "text-amber-200"
-                      }
-                    >
-                      {form.plan.trim() ? "✓" : "○"} Plani
-                    </span>
-                    <span
-                      className={
-                        form.start_kilometers.trim()
-                          ? "text-green-300"
-                          : "text-amber-200"
-                      }
-                    >
-                      {form.start_kilometers.trim() ? "✓" : "○"} Kilometrazhi
-                      fillestar
-                    </span>
-                  </div>
+              <div className="card-inset space-y-3">
+                <p className="font-semibold text-white">Fillimi i ditës</p>
+                <div className="space-y-1">
+                  <label className="text-sm text-gray-300" htmlFor="wd-plan">
+                    Plani i ditës
+                  </label>
+                  <textarea
+                    id="wd-plan"
+                    value={form.plan}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, plan: event.target.value }))
+                    }
+                    placeholder="p.sh. Vizita në Prishtinë dhe Fushë Kosovë"
+                    className={`w-full ${inputClass} min-h-20`}
+                  />
                 </div>
-              )}
+                <div className="space-y-1">
+                  <label className="text-sm text-gray-300" htmlFor="wd-start-km">
+                    Kilometrazhi fillestar
+                  </label>
+                  <input
+                    id="wd-start-km"
+                    inputMode="decimal"
+                    value={form.start_kilometers}
+                    onChange={(event) =>
+                      setForm((prev) => ({ ...prev, start_kilometers: event.target.value }))
+                    }
+                    placeholder="p.sh. 125400"
+                    className={`w-full ${inputClass}`}
+                  />
+                  <p className="text-xs text-neutral-500">
+                    {isLoadingKilometers && !form.start_kilometers.trim()
+                      ? "Duke kërkuar kilometrazhin e fundit..."
+                      : "Plotësohet automatikisht nga dita e kaluar – ndryshoje nëse nuk përputhet."}
+                  </p>
+                </div>
+              </div>
 
-              {hasWorkDayStarterData && (
+              {hasWorkDayStarterData && selectedDay && (
                 <>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="card-inset relative space-y-2">
-                      <label className="block mb-2 font-medium text-gray-200">
-                        Kilometrazhi përfundimtar
-                      </label>
-                      <input
-                        value={form.end_kilometers}
-                        onChange={(event) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            end_kilometers: event.target.value,
-                          }))
-                        }
-                        placeholder="Kilometrazhi përfundimtar"
-                        className={`w-full ${inputClass}`}
-                      />
+                  <div className="card-inset space-y-3">
+                    <p className="font-semibold text-white">Mbyllja e ditës</p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label className="text-sm text-gray-300" htmlFor="wd-end-km">
+                          Kilometrazhi përfundimtar
+                        </label>
+                        <input
+                          id="wd-end-km"
+                          inputMode="decimal"
+                          value={form.end_kilometers}
+                          onChange={(event) =>
+                            setForm((prev) => ({ ...prev, end_kilometers: event.target.value }))
+                          }
+                          placeholder="Në fund të ditës"
+                          className={`w-full ${inputClass} ${endKmTooLow ? "border-red-600" : ""}`}
+                        />
+                        <p className={`text-xs ${endKmTooLow ? "text-red-300" : "text-neutral-500"}`}>
+                          {endKmTooLow
+                            ? "Më i vogël se kilometrazhi fillestar."
+                            : drivenKm !== null
+                              ? `${drivenKm} km të përshkuara sot`
+                              : "Opsionale deri në fund të ditës."}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-sm text-gray-300" htmlFor="wd-fuel-cost">
+                          Karburanti (€)
+                        </label>
+                        <input
+                          id="wd-fuel-cost"
+                          inputMode="decimal"
+                          value={form.fuel_cost}
+                          onChange={(event) =>
+                            setForm((prev) => ({ ...prev, fuel_cost: event.target.value }))
+                          }
+                          placeholder="Opsionale"
+                          className={`w-full ${inputClass}`}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-sm text-gray-300" htmlFor="wd-fuel-l">
+                          Karburanti (litra)
+                        </label>
+                        <input
+                          id="wd-fuel-l"
+                          inputMode="decimal"
+                          value={form.fuel_liters}
+                          onChange={(event) =>
+                            setForm((prev) => ({ ...prev, fuel_liters: event.target.value }))
+                          }
+                          placeholder="Opsionale"
+                          className={`w-full ${inputClass}`}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-sm text-gray-300" htmlFor="wd-other-cost">
+                          Shpenzime tjera udhëtimi (€)
+                        </label>
+                        <input
+                          id="wd-other-cost"
+                          inputMode="decimal"
+                          value={form.other_travel_cost}
+                          onChange={(event) =>
+                            setForm((prev) => ({ ...prev, other_travel_cost: event.target.value }))
+                          }
+                          placeholder="Opsionale"
+                          className={`w-full ${inputClass}`}
+                        />
+                      </div>
                     </div>
-
-                    <div className="card-inset relative space-y-2">
-                      <label className="block mb-2 font-medium text-gray-200">
-                        Kosto karburanti
+                    <div className="space-y-1">
+                      <label className="text-sm text-gray-300" htmlFor="wd-summary">
+                        Përmbledhja
                       </label>
-                      <input
-                        value={form.fuel_cost}
+                      <textarea
+                        id="wd-summary"
+                        value={form.summary}
                         onChange={(event) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            fuel_cost: event.target.value,
-                          }))
+                          setForm((prev) => ({ ...prev, summary: event.target.value }))
                         }
-                        placeholder="Opsionale"
-                        className={`w-full ${inputClass}`}
-                      />
-                    </div>
-
-                    <div className="card-inset relative space-y-2">
-                      <label className="block mb-2 font-medium text-gray-200">
-                        Litrat e karburantit
-                      </label>
-                      <input
-                        value={form.fuel_liters}
-                        onChange={(event) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            fuel_liters: event.target.value,
-                          }))
-                        }
-                        placeholder="Opsionale"
-                        className={`w-full ${inputClass}`}
-                      />
-                    </div>
-
-                    <div className="card-inset relative space-y-2">
-                      <label className="block mb-2 font-medium text-gray-200">
-                        Kosto tjetër udhëtimi
-                      </label>
-                      <input
-                        value={form.other_travel_cost}
-                        onChange={(event) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            other_travel_cost: event.target.value,
-                          }))
-                        }
-                        placeholder="Opsionale"
-                        className={`w-full ${inputClass}`}
+                        placeholder="Si shkoi dita?"
+                        className={`w-full ${inputClass} min-h-20`}
                       />
                     </div>
                   </div>
 
-                  <div className="card-inset relative space-y-2">
-                    <label className="block mb-2 font-medium text-gray-200">
-                      Përmbledhja
-                    </label>
-                    <textarea
-                      value={form.summary}
-                      onChange={(event) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          summary: event.target.value,
-                        }))
+                  <div className="card-inset space-y-3">
+                    <p className="font-semibold text-white">Qytetet</p>
+                    {form.cities.map((city, index) => (
+                      <div key={`city-${index}`} className="flex gap-2">
+                        <span className="flex w-6 shrink-0 items-center justify-center text-xs text-neutral-500">
+                          {index + 1}.
+                        </span>
+                        <input
+                          value={city.city_name}
+                          onChange={(event) => updateCity(index, { city_name: event.target.value })}
+                          placeholder="Qyteti"
+                          className={`min-w-0 flex-1 ${inputClass}`}
+                        />
+                        <input
+                          value={city.note}
+                          onChange={(event) => updateCity(index, { note: event.target.value })}
+                          placeholder="Shënim (opsional)"
+                          className={`min-w-0 flex-1 ${inputClass}`}
+                        />
+                        {form.cities.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                cities: prev.cities.filter((_, itemIndex) => itemIndex !== index),
+                              }))
+                            }
+                            aria-label="Largo qytetin"
+                            className="shrink-0 rounded border border-neutral-700 px-3 text-neutral-400 hover:text-red-300"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({ ...prev, cities: [...prev.cities, emptyCity()] }))
                       }
-                      placeholder="Si shkoi dita?"
-                      className={`w-full ${inputClass} min-h-24`}
-                    />
+                      className="text-sm text-sky-400 hover:underline"
+                    >
+                      + Shto qytet
+                    </button>
                   </div>
 
-                  <div className="card-inset relative space-y-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <label className="block font-medium text-gray-200">
-                        Qytetet
-                      </label>
-                      <ActionButton
-                        onClick={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            cities: [...prev.cities, emptyCity()],
-                          }))
-                        }
-                        variant="secondary"
-                        className="px-3 py-2"
-                        scrollToTop={false}
-                      >
-                        Shto qytet
-                      </ActionButton>
-                    </div>
-
-                    <div className="space-y-3">
-                      {form.cities.map((city, index) => (
+                  <div className="card-inset space-y-3">
+                    <p className="font-semibold text-white">Aktivitetet</p>
+                    {WORK_ACTIVITY_TYPE_OPTIONS.map((option) => {
+                      const activity = getActivity(option.value);
+                      const doneByCheckIn =
+                        option.value === "store_visit" && storeVisits.length > 0;
+                      return (
                         <div
-                          key={`city-${index}`}
-                          className="border border-neutral-800 rounded-xl p-3 space-y-3"
+                          key={option.value}
+                          className="space-y-2 rounded-xl border border-neutral-800 p-3"
                         >
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <input
-                              value={city.city_name}
-                              onChange={(event) =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  cities: prev.cities.map((item, itemIndex) =>
-                                    itemIndex === index
-                                      ? {
-                                          ...item,
-                                          city_name: event.target.value,
-                                        }
-                                      : item,
-                                  ),
-                                }))
-                              }
-                              placeholder="Qyteti"
-                              className={`w-full ${inputClass}`}
-                            />
-                            <input
-                              value={city.visit_order}
-                              onChange={(event) =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  cities: prev.cities.map((item, itemIndex) =>
-                                    itemIndex === index
-                                      ? {
-                                          ...item,
-                                          visit_order: event.target.value,
-                                        }
-                                      : item,
-                                  ),
-                                }))
-                              }
-                              placeholder="Renditja"
-                              className={`w-full ${inputClass}`}
-                            />
-                          </div>
-                          <textarea
-                            value={city.note}
-                            onChange={(event) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                cities: prev.cities.map((item, itemIndex) =>
-                                  itemIndex === index
-                                    ? { ...item, note: event.target.value }
-                                    : item,
-                                ),
-                              }))
-                            }
-                            placeholder="Shënim"
-                            className={`w-full ${inputClass} min-h-20`}
-                          />
-                          {form.cities.length > 1 && (
-                            <ActionButton
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="mr-auto text-sm text-gray-200">{option.label}</span>
+                            <button
+                              type="button"
+                              className={toggleClass(Boolean(activity?.planned), "plan")}
                               onClick={() =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  cities: prev.cities.filter(
-                                    (_, itemIndex) => itemIndex !== index,
-                                  ),
-                                }))
+                                updateActivity(option.value, { planned: !activity?.planned })
                               }
-                              variant="danger"
-                              className="px-3 py-2"
-                              scrollToTop={false}
                             >
-                              Largo
-                            </ActionButton>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="card-inset relative space-y-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <label className="block font-medium text-gray-200">
-                        Aktivitetet
-                      </label>
-                      <ActionButton
-                        onClick={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            activities: [...prev.activities, emptyActivity()],
-                          }))
-                        }
-                        variant="secondary"
-                        className="px-3 py-2"
-                        scrollToTop={false}
-                      >
-                        Shto aktivitet
-                      </ActionButton>
-                    </div>
-
-                    <div className="space-y-3">
-                      {!hasPlannedStoreVisit && storeVisits.length > 0 && (
-                        <div className="border border-neutral-800 rounded-xl p-3 space-y-2">
-                          <p className="text-sm text-gray-200">
-                            Vizite ne Market{" "}
-                            <span className="text-green-300">
-                              ✓ I përfunduar (nga check-in)
-                            </span>
-                          </p>
-                          <StoreVisitList visits={storeVisits} />
-                        </div>
-                      )}
-                      {otherEntries.length > 0 && (
-                        <div className="border border-neutral-800 rounded-xl p-3 space-y-2">
-                          <p className="text-sm text-gray-200">
-                            Punë jashtë marketit
-                          </p>
-                          <StoreVisitList visits={otherEntries} />
-                        </div>
-                      )}
-                      {form.activities.map((activity, index) => (
-                        <div
-                          key={`activity-${index}`}
-                          className="border border-neutral-800 rounded-xl p-3 space-y-3"
-                        >
-                          <Select
-                            options={WORK_ACTIVITY_TYPE_OPTIONS.map(
-                              (option) => ({
-                                value: option.value,
-                                label: option.label,
-                              }),
-                            )}
-                            value={{
-                              value: activity.activity_type,
-                              label:
-                                WORK_ACTIVITY_TYPE_OPTIONS.find(
-                                  (option) =>
-                                    option.value === activity.activity_type,
-                                )?.label || activity.activity_type,
-                            }}
-                            onChange={(selected) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                activities: prev.activities.map(
-                                  (item, itemIndex) =>
-                                    itemIndex === index
-                                      ? {
-                                          ...item,
-                                          activity_type:
-                                            (selected?.value as WorkActivityType) ||
-                                            "store_visit",
-                                        }
-                                      : item,
-                                ),
-                              }))
-                            }
-                            isClearable={false}
-                            className="react-select-container"
-                            classNamePrefix="react-select"
-                            styles={darkSelectStyles}
-                          />
-                          <textarea
-                            value={activity.note}
-                            onChange={(event) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                activities: prev.activities.map(
-                                  (item, itemIndex) =>
-                                    itemIndex === index
-                                      ? { ...item, note: event.target.value }
-                                      : item,
-                                ),
-                              }))
-                            }
-                            placeholder="Shënim"
-                            className={`w-full ${inputClass} min-h-20`}
-                          />
-                          <div className="flex flex-wrap gap-4 text-sm text-gray-200">
-                            <label className="flex items-center gap-2">
-                              <input
-                                type="checkbox"
-                                checked={activity.planned}
-                                onChange={(event) =>
-                                  setForm((prev) => ({
-                                    ...prev,
-                                    activities: prev.activities.map(
-                                      (item, itemIndex) =>
-                                        itemIndex === index
-                                          ? {
-                                              ...item,
-                                              planned: event.target.checked,
-                                            }
-                                          : item,
-                                    ),
-                                  }))
-                                }
-                              />
-                              I planifikuar
-                            </label>
-                            {activity.activity_type === "store_visit" &&
-                            storeVisits.length > 0 ? (
-                              <span className="text-green-300">
-                                ✓ I përfunduar (nga check-in)
+                              {activity?.planned ? "✓ " : ""}I planifikuar
+                            </button>
+                            {doneByCheckIn ? (
+                              <span className={toggleClass(true, "done")}>
+                                ✓ Kryer (check-in)
                               </span>
                             ) : (
-                              <label className="flex items-center gap-2">
-                                <input
-                                  type="checkbox"
-                                  checked={activity.completed}
-                                  onChange={(event) =>
-                                    setForm((prev) => ({
-                                      ...prev,
-                                      activities: prev.activities.map(
-                                        (item, itemIndex) =>
-                                          itemIndex === index
-                                            ? {
-                                                ...item,
-                                                completed: event.target.checked,
-                                              }
-                                            : item,
-                                      ),
-                                    }))
-                                  }
-                                />
-                                I përfunduar
-                              </label>
+                              <button
+                                type="button"
+                                className={toggleClass(Boolean(activity?.completed), "done")}
+                                onClick={() =>
+                                  updateActivity(option.value, { completed: !activity?.completed })
+                                }
+                              >
+                                {activity?.completed ? "✓ " : ""}Kryer
+                              </button>
                             )}
                           </div>
-                          {activity.activity_type === "store_visit" &&
-                            storeVisits.length > 0 && (
-                              <StoreVisitList visits={storeVisits} />
-                            )}
-                          {form.activities.length > 1 && (
-                            <ActionButton
-                              onClick={() =>
-                                setForm((prev) => ({
-                                  ...prev,
-                                  activities: prev.activities.filter(
-                                    (_, itemIndex) => itemIndex !== index,
-                                  ),
-                                }))
+                          {(activity?.planned || activity?.completed || activity?.note) && (
+                            <input
+                              value={activity?.note ?? ""}
+                              onChange={(event) =>
+                                updateActivity(option.value, { note: event.target.value })
                               }
-                              variant="danger"
-                              className="px-3 py-2"
-                              scrollToTop={false}
-                            >
-                              Largo
-                            </ActionButton>
+                              placeholder="Shënim (opsional)"
+                              className={`w-full ${inputClass}`}
+                            />
                           )}
+                          {doneByCheckIn && <StoreVisitList visits={storeVisits} />}
                         </div>
-                      ))}
-                    </div>
+                      );
+                    })}
+                    {otherEntries.length > 0 && (
+                      <div className="space-y-2 rounded-xl border border-neutral-800 p-3">
+                        <p className="text-sm text-gray-200">Punë jashtë marketit</p>
+                        <StoreVisitList visits={otherEntries} />
+                      </div>
+                    )}
                   </div>
                 </>
               )}
             </>
           ) : (
-            <div className="card-inset relative space-y-2">
-              <label className="block mb-2 font-medium text-gray-200">
-                Arsyeja
+            <div className="card-inset space-y-1">
+              <label className="text-sm text-gray-300" htmlFor="wd-reason">
+                Arsyeja (opsionale)
               </label>
               <textarea
+                id="wd-reason"
                 value={form.absence_reason}
                 onChange={(event) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    absence_reason: event.target.value,
-                  }))
+                  setForm((prev) => ({ ...prev, absence_reason: event.target.value }))
                 }
-                placeholder="Arsyeja"
-                className={`w-full ${inputClass} min-h-24`}
+                placeholder="Shëno diçka nëse duhet"
+                className={`w-full ${inputClass} min-h-20`}
               />
             </div>
           )}
 
-          <div
-            className={`rounded-xl border px-4 py-3 text-sm font-semibold ${
-              selectedDay && !hasUnsavedChanges
-                ? "border-green-800 bg-green-950/40 text-green-200"
-                : "border-amber-800 bg-amber-950/40 text-amber-100"
-            }`}
-          >
-            {selectedDay && !hasUnsavedChanges
-              ? "✓ Dita është ruajtur dhe aktive."
-              : selectedDay
-                ? "Ke ndryshime të paruajtura. Kliko “Ruaj ndryshimet”."
-                : "Dita nuk është ruajtur ende. Ruaje për të vazhduar me aktivitetet."}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <SubmitButton
-              loading={isSaving}
-              label={selectedDay ? "Ruaj ndryshimet" : "Ruaj Ditën"}
-              loadingLabel="Duke dërguar..."
-              className="h-[46px]"
-            />
-
-            <div className="card-inset text-sm text-neutral-300">
-              {selectedDay
-                ? "Tani PPL, fotot dhe facings do lidhen me këtë ditë."
-                : "Pasi ta dërgoni ditën, vazhdoni me aktivitetet e zakonshme."}
+          {(!selectedDay || hasUnsavedChanges) && (
+            <div className="sticky bottom-2 z-10 space-y-2">
+              {isWorkDay && !hasWorkDayStarterData && (
+                <p className="text-center text-xs text-amber-200">
+                  Plotëso planin dhe kilometrazhin fillestar për të filluar ditën.
+                </p>
+              )}
+              <SubmitButton
+                loading={isSaving}
+                disabled={(isWorkDay && !hasWorkDayStarterData) || endKmTooLow}
+                variant={selectedDay ? "primary" : "success"}
+                label={
+                  selectedDay
+                    ? "Ruaj ndryshimet"
+                    : isWorkDay
+                      ? "Fillo ditën"
+                      : `Ruaj si ${getWorkLogStatusLabel(form.status)}`
+                }
+                loadingLabel="Duke ruajtur..."
+                className="h-12 text-base font-semibold shadow-lg"
+              />
             </div>
-          </div>
+          )}
+
+          {isSavedWorkDay && !hasUnsavedChanges && (
+            <button
+              type="button"
+              onClick={() => setShowDetails(false)}
+              className="w-full text-center text-sm text-neutral-400 hover:underline"
+            >
+              Mbyll detajet
+            </button>
+          )}
         </form>
       )}
     </div>

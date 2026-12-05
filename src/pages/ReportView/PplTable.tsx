@@ -1,3 +1,4 @@
+import { useResizableTable } from "../../hooks/useResizableTable";
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
   SERIES,
@@ -226,11 +227,12 @@ const PplTable = ({
   direction: "asc" | "desc";
   onSort: (field: PplSortField) => void;
 }) => {
+  const resizableTableRef = useResizableTable<HTMLTableElement>();
   const [expanded, setExpanded] = useState<string | null>(null);
 
   return (
     <div className="card-inset p-0 overflow-x-auto">
-      <table className="w-full text-sm text-white min-w-max">
+      <table ref={resizableTableRef} className="w-full text-sm text-white min-w-max">
         <thead className="text-neutral-400">
           <tr className="border-b border-neutral-800">
             {columns.map((column) => (

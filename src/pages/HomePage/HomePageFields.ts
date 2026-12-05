@@ -8,6 +8,12 @@ export const userNavItems = (storeInfo: Store | null) => [
     requiresStoreVisit: true,
     ariaLabel: "PPL Store",
   },
+  {
+    to: `/mungesat/${storeInfo?.store_id || ""}`,
+    label: "Mungesat",
+    disabled: !storeInfo,
+    requiresStoreVisit: true,
+  },
   { to: "/edit-ppl", label: "Edito PPL" },
   {
     to: `/photos/${storeInfo?.store_id || ""}`,

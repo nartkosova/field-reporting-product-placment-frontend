@@ -10,5 +10,6 @@ export const reportSelectorFields: ReportSelectorField[] = [
   { path: "/photo-reports", label: "Raportet e Fotove" },
   { path: "/product-facings", label: "Raportet e Produkteve" },
   { path: "/presence", label: "Raport Presence" },
+  { path: "/missing", label: "Raporti i Mungesave", adminOnly: true },
   { path: "/work-days", label: "Raporti i Dites se Punes", adminOnly: true },
 ];

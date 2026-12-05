@@ -4,42 +4,21 @@ import { useUser } from "../../hooks/useUser";
 import userService from "../../services/userService";
 import workDayService from "../../services/workDayService";
 import { DetailedWorkDayReportRow } from "../../types/workDayReportInterface";
-import { WORK_LOG_STATUS_OPTIONS } from "../../types/workDayInterface";
+import {
+  VISIBLE_WORK_LOG_STATUS_OPTIONS,
+  getWorkLogStatusLabel as getStatusLabel,
+} from "../../types/workDayInterface";
+import { DetailedWorkDayReportSummary } from "../../types/workDayReportInterface";
+import { getActivityLabel, getPricePerLiter } from "./workDayReportUtils";
 import WorkDayReportTable from "./WorkDayReportTable";
 import { withDerivedStoreVisits, FLAG_LABELS, STATUS_STYLES, formatMinutes, formatTime } from "../../utils/attendance";
 import { getEntryTitle } from "../../utils/workEntry";
-
-const getStatusLabel = (status: (typeof WORK_LOG_STATUS_OPTIONS)[number]["value"]) => {
-  switch (status) {
-    case "planned_work":
-      return "Dite Pune";
-    case "vacation":
-      return "Pushim";
-    case "sick_day":
-      return "Dite Semundjeje";
-    case "other":
-      return "Tjeter";
-  }
-};
-
-const getActivityLabel = (
-  type: DetailedWorkDayReportRow["activities"][number]["activity_type"]
-) => {
-  switch (type) {
-    case "ppl":
-      return "PPL";
-    case "photo_report":
-      return "Raport me Foto";
-    case "store_visit":
-      return "Vizite ne Market";
-  }
-};
 
 const exportCsv = (rows: DetailedWorkDayReportRow[]) => {
   const columns = [
     "Perdoruesi",
     "Data",
-    "Statusi",
+    "Kategoria",
     "Verifikimi",
     "Check-in",
     "Check-out",
@@ -54,6 +33,11 @@ const exportCsv = (rows: DetailedWorkDayReportRow[]) => {
     "KM Fillestar",
     "KM Perfundimtar",
     "KM te Pershkuara",
+    "Karburanti (L)",
+    "Kosto Karburanti (EUR)",
+    "Cmimi / L (EUR)",
+    "L / 100km",
+    "Shpenzime Tjera (EUR)",
     "Plani",
     "Permbledhja",
     "Arsyeja e mungeses",
@@ -98,6 +82,13 @@ const exportCsv = (rows: DetailedWorkDayReportRow[]) => {
     row.start_kilometers,
     row.end_kilometers,
     row.kilometers_driven,
+    row.fuel_liters,
+    row.fuel_cost,
+    getPricePerLiter(row.fuel_cost, row.fuel_liters)?.toFixed(3) ?? "",
+    row.kilometers_driven && row.fuel_liters
+      ? ((row.fuel_liters / row.kilometers_driven) * 100).toFixed(2)
+      : "",
+    row.other_travel_cost,
     row.plan,
     row.summary,
     row.absence_reason,
@@ -144,6 +135,9 @@ const exportCsv = (rows: DetailedWorkDayReportRow[]) => {
 const WorkDayReportHeader = () => {
   const { user, userRole } = useUser();
   const [users, setUsers] = useState<Array<{ user_id: number; user: string }>>([]);
+  const [summary, setSummary] = useState<DetailedWorkDayReportSummary | undefined>();
+  const [total, setTotal] = useState(0);
+
 
   useEffect(() => {
     const loadUsers = async () => {
@@ -160,7 +154,12 @@ const WorkDayReportHeader = () => {
       offset: number,
       filters: Record<string, string | number | boolean | string[] | number[] | boolean[]>
     ) => {
-      return workDayService.getDetailedWorkDayReport(pageSize, offset, filters);
+      const result = await workDayService.getDetailedWorkDayReport(pageSize, offset, filters);
+      // Totals depend only on the filters, so the CSV export's fetch of
+      // every row yields the same values.
+      setSummary(result.summary);
+      setTotal(result.total);
+      return result;
     },
     []
   );
@@ -180,15 +179,17 @@ const WorkDayReportHeader = () => {
           },
           {
             key: "status",
-            options: WORK_LOG_STATUS_OPTIONS.map((status) => ({
+            options: VISIBLE_WORK_LOG_STATUS_OPTIONS.map((status) => ({
               value: status.value,
               label: getStatusLabel(status.value),
             })),
-            placeholder: "Zgjidh statusin",
+            placeholder: "Zgjidh kategorinë",
           },
         ]}
         fetchData={fetchData}
-        renderTable={(data) => <WorkDayReportTable data={data} />}
+        renderTable={(data) => (
+          <WorkDayReportTable data={data} summary={summary} total={total} />
+        )}
         exportCsv={exportCsv}
         user={user}
         userRole={userRole}

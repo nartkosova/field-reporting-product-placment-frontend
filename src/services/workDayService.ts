@@ -7,7 +7,7 @@ import {
   WorkLogDayInput,
   WorkLogDayListItem,
 } from "../types/workDayInterface";
-import { DetailedWorkDayReportRow } from "../types/workDayReportInterface";
+import { DetailedWorkDayReportResponse } from "../types/workDayReportInterface";
 import {
   DayAttendance,
   DayOverview,
@@ -44,7 +44,7 @@ const getDetailedWorkDayReport = async (
   pageSize: number,
   offset: number,
   filters: Record<string, string | number | boolean | string[] | number[] | boolean[]>
-): Promise<{ data: DetailedWorkDayReportRow[]; total: number }> => {
+): Promise<DetailedWorkDayReportResponse> => {
   const response = await axios.get(`${baseUrl}/api/work-days/report/detailed`, {
     ...authHeaders(),
     params: {

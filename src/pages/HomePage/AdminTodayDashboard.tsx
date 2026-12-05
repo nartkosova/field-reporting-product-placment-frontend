@@ -1,3 +1,4 @@
+import { useResizableTable } from "../../hooks/useResizableTable";
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { REPORT_STALE_TIME } from "../../lib/queryClient";
@@ -82,6 +83,7 @@ const STATE_ORDER: LiveState[] = [
 ];
 
 const AdminTodayDashboard = () => {
+  const resizableTableRef = useResizableTable<HTMLTableElement>();
   const [date, setDate] = useState(getLocalDateIso());
   const isToday = date === getLocalDateIso();
 
@@ -189,7 +191,7 @@ const AdminTodayDashboard = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-3">
         <div className="card-inset p-0 lg:col-span-3 overflow-x-auto">
-          <table className="w-full text-sm text-white">
+          <table ref={resizableTableRef} className="w-full text-sm text-white">
             <thead className="text-neutral-400 text-left">
               <tr className="border-b border-neutral-800">
                 <th className="font-normal px-4 py-2">Punonjësi</th>

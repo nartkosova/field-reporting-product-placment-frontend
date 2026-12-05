@@ -109,33 +109,39 @@ export const getOtherStoreProducts = async (storeId: number) => {
   const token = getToken();
   const localKey = `store_${storeId}_other_products`;
 
-  if (!isOnline() || localStorage.getItem(localKey)) {
+  const fromCache = () => {
     try {
       const cached = localStorage.getItem(localKey);
-      if (cached) {
-        return JSON.parse(cached);
-      }
+      if (cached) return JSON.parse(cached);
     } catch (err) {
       console.warn("Corrupt or unreadable cache:", err);
     }
-
     throw new Error(
       "Nuk ka të dhëna të ruajtura për produktet shtesë, lidhuni me internetin."
     );
+  };
+
+  // Online: always fetch so new products show up; the cache is only the
+  // offline (or failed-request) fallback.
+  if (!isOnline()) return fromCache();
+
+  try {
+    const response = await axios.get(
+      `${baseUrl}/api/stores/${storeId}/other-products`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+    // 204 for class-A stores (nothing outside their list): store an array.
+    const products = Array.isArray(response.data) ? response.data : [];
+    localStorage.setItem(localKey, JSON.stringify(products));
+    return products;
+  } catch (error) {
+    if (localStorage.getItem(localKey)) return fromCache();
+    throw error;
   }
-
-  const response = await axios.get(
-    `${baseUrl}/api/stores/${storeId}/other-products`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }
-  );
-
-  const products = response.data;
-  localStorage.setItem(localKey, JSON.stringify(products));
-  return products;
 };
 
 const createStore = async (storeData: StoreInput) => {

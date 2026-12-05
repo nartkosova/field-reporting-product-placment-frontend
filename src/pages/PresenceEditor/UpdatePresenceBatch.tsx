@@ -1,3 +1,4 @@
+import { useResizableTable } from "../../hooks/useResizableTable";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -45,6 +46,7 @@ interface StoreOption {
 }
 
 const UpdatePresenceBatch = () => {
+  const resizableTableRef = useResizableTable<HTMLTableElement>();
   const { batchId = "" } = useParams();
   const { user } = useUser();
 
@@ -260,7 +262,7 @@ const UpdatePresenceBatch = () => {
 
         <div className="w-full bg-neutral-900/60 border border-neutral-800 rounded-2xl shadow-lg overflow-hidden flex flex-col h-auto max-h-[600px] relative z-0">
           <div className="w-full overflow-y-auto flex-1">
-            <table className="min-w-full text-sm text-left text-neutral-200 relative">
+            <table ref={resizableTableRef} className="min-w-full text-sm text-left text-neutral-200 relative">
               <thead className="bg-neutral-900 text-neutral-400 uppercase text-xs sticky top-0 z-10 shadow-md">
                 <tr>
                   <th className="px-4 py-3 bg-neutral-900">Produkti</th>

@@ -148,27 +148,32 @@ const getProducts = async (page?: number, limit?: number) => {
 const getProductsByStoreId = async (storeId: number) => {
   const token = getToken();
 
-  if (!isOnline() || localStorage.getItem(`store_${storeId}_products`)) {
+  const fromCache = () => {
     const cached = getCachedStoreProducts(storeId);
-    if (cached) {
-      return cached;
-    }
+    if (cached) return cached;
     throw new Error(
       "Nuk ka të dhëna të ruajtura për këtë dyqan, lidhuni me internetin për të marrë të dhënat."
     );
+  };
+
+  // Online: always fetch so new products show up; the cache is only the
+  // offline (or failed-request) fallback.
+  if (!isOnline()) return fromCache();
+
+  try {
+    const response = await axios.get(
+      `${baseUrl}/api/stores/${storeId}/products`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    const products = response.data;
+    cacheStoreProducts(storeId, products);
+    return products;
+  } catch (error) {
+    if (getCachedStoreProducts(storeId)) return fromCache();
+    throw error;
   }
-  const response = await axios.get(
-    `${baseUrl}/api/stores/${storeId}/products`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-    }
-  );
-
-  const products = response.data;
-
-  cacheStoreProducts(storeId, products);
-
-  return products;
 };
 
 const getProductCategories = async () => {

@@ -9,6 +9,8 @@ import competitorFacingsService from "../services/competitorFacingsService";
 import photoService from "../services/photoService";
 import competitorServices from "../services/competitorServices";
 import workDayService from "../services/workDayService";
+import missingService from "../services/missingService";
+import { MissingCheckPayload } from "../types/missingInterface";
 import { WorkLogDay, WorkLogDayInput } from "../types/workDayInterface";
 
 type QueuedPodravkaBatchPayload =
@@ -43,7 +45,7 @@ export interface DrainResult {
  * blocks the entries behind it.
  */
 const drainStore = async <T>(
-  storeName: "pendingFacings" | "pendingCompetitorFacings" | "pendingPhotos" | "pendingWorkDays",
+  storeName: "pendingFacings" | "pendingCompetitorFacings" | "pendingPhotos" | "pendingWorkDays" | "pendingMissingChecks",
   send: (payload: T) => Promise<unknown>
 ): Promise<DrainResult> => {
   const db = await getDB();
@@ -79,7 +81,7 @@ const drainStore = async <T>(
 };
 
 export const getDB = () => {
-  return openDB("p-app", 5, {
+  return openDB("p-app", 6, {
     upgrade(db) {
       if (!db.objectStoreNames.contains("pendingFacings")) {
         db.createObjectStore("pendingFacings", { autoIncrement: true });
@@ -97,6 +99,9 @@ export const getDB = () => {
       }
       if (!db.objectStoreNames.contains("pendingWorkDays")) {
         db.createObjectStore("pendingWorkDays", { keyPath: "work_date" });
+      }
+      if (!db.objectStoreNames.contains("pendingMissingChecks")) {
+        db.createObjectStore("pendingMissingChecks", { keyPath: "batch_id" });
       }
     },
   });
@@ -163,6 +168,17 @@ export const clearQueuedFacings = async () => {
 export const syncQueuedFacings = () =>
   drainStore<QueuedPodravkaBatchPayload>("pendingFacings", (batch) =>
     podravkaFacingsService.batchCreatePodravkaFacings(batch)
+  );
+
+export const queueMissingCheck = async (payload: MissingCheckPayload) => {
+  const db = await getDB();
+  await db.put("pendingMissingChecks", payload);
+};
+
+// The server ignores a batch_id it already has, so a retry never duplicates.
+export const syncQueuedMissingChecks = () =>
+  drainStore<MissingCheckPayload>("pendingMissingChecks", (payload) =>
+    missingService.createCheck(payload)
   );
 
 export const cacheCompetitorCategories = async (
@@ -309,19 +325,21 @@ export const syncQueuedPhotos = () =>
 let inFlightSync: Promise<boolean> | null = null;
 
 const runSyncAll = async (): Promise<boolean> => {
-  const [queuedWorkDays, queuedFacings, queuedCompetitorFacings, queuedPhotos] =
+  const [queuedWorkDays, queuedFacings, queuedCompetitorFacings, queuedPhotos, queuedMissing] =
     await Promise.all([
       getAllQueuedWorkDays(),
       getAllQueuedFacings(),
       getAllQueuedCompetitorFacings(),
       getDB().then((db) => db.getAll("pendingPhotos")),
+      getDB().then((db) => db.count("pendingMissingChecks")),
     ]);
 
   const shouldSync =
     queuedWorkDays.length > 0 ||
     queuedFacings.length > 0 ||
     queuedCompetitorFacings.length > 0 ||
-    queuedPhotos.length > 0;
+    queuedPhotos.length > 0 ||
+    queuedMissing > 0;
 
   if (!shouldSync) {
     console.log("✅ Nothing to sync.");
@@ -334,6 +352,7 @@ const runSyncAll = async (): Promise<boolean> => {
   // day first lets the server attach the evidence to the right record.
   const results = [
     await syncQueuedWorkDays(),
+    await syncQueuedMissingChecks(),
     await syncQueuedFacings(),
     await syncQueuedCompetitorFacings(),
     await syncQueuedPhotos(),

@@ -37,6 +37,11 @@ import UpdatePodravkaProduct from "../pages/Features/PodravkaProducts/UpdatePodr
 import PodravkaProductList from "../pages/Features/PodravkaProducts/PodravkaProductList";
 import ProductFacingsReportHeader from "../pages/ProductFacingsReport/ProductFacingsReportHeader";
 import { AdminGuard } from "./AminGuard";
+import MissingCategorySelector from "../pages/Missing/MissingCategorySelector";
+import MissingCheckForm from "../pages/Missing/MissingCheckForm";
+import MissingReport from "../pages/Missing/MissingReport";
+import MissingChecksEditor from "../pages/Missing/MissingChecksEditor";
+import UpdateMissingCheck from "../pages/Missing/UpdateMissingCheck";
 import ProexVFSSelector from "../pages/ProexVFSSelector/ProexVFSSelector";
 import ProexStoreSelector from "../pages/ProexVFSSelector/ProexStoreSelector";
 import VFSStoreSelector from "../pages/ProexVFSSelector/VFSStoreSelector";
@@ -68,6 +73,22 @@ export const pplRoutes: RouteObject[] = [
   {
     path: `/ppl-store/:storeId/ppl-konkurrenca`,
     element: <PPLCompetitor />,
+  },
+  {
+    path: `/mungesat/:storeId`,
+    element: <MissingCategorySelector />,
+  },
+  {
+    path: `/mungesat/:storeId/raporto`,
+    element: <MissingCheckForm />,
+  },
+  {
+    path: "/edit-ppl/mungesat",
+    element: <MissingChecksEditor />,
+  },
+  {
+    path: "/mungesat/edit/:checkId",
+    element: <UpdateMissingCheck />,
   },
   {
     path: "/edit-ppl",
@@ -273,6 +294,14 @@ export const reportRoutes: RouteObject[] = [
   {
     path: "/reports/presence",
     element: <PresenceReport />,
+  },
+  {
+    path: "/reports/missing",
+    element: (
+      <AdminGuard>
+        <MissingReport />
+      </AdminGuard>
+    ),
   },
   {
     path: "/reports/work-days",
