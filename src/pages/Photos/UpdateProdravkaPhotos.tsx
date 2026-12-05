@@ -4,7 +4,11 @@ import { useNavigate, useParams } from "react-router-dom";
 import photoService from "../../services/photoService";
 import storeServices from "../../services/storeServices";
 import { useProductCategories } from "../../hooks/useProductCategories";
-import { PhotoSchema, PHOTO_TYPE_OPTIONS } from "../../types/photoInterface";
+import {
+  PhotoSchema,
+  PHOTO_TYPE_OPTIONS,
+  joinPhotoCategories,
+} from "../../types/photoInterface";
 import { AxiosError } from "axios";
 import { Store } from "../../types/storeInterface";
 import SubmitButton from "../../components/Buttons/SubmitButton";
@@ -22,6 +26,8 @@ const UpdatePhotoPage = () => {
     photo_url: "",
     company: "",
   });
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [categoryError, setCategoryError] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [storeOptions, setStoreOptions] = useState<
@@ -42,6 +48,13 @@ const UpdatePhotoPage = () => {
           photo_url: photoData.photo_url || "",
           company: photoData.company || "",
         });
+        setSelectedCategories(
+          photoData.categories?.length
+            ? photoData.categories
+            : photoData.category
+            ? [photoData.category]
+            : []
+        );
 
         const stores = await storeServices.getStoresByUserId(photoData.user_id);
         setStoreOptions(
@@ -71,12 +84,17 @@ const UpdatePhotoPage = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedCategories.length) {
+      setCategoryError("Zgjidh të paktën një kategori.");
+      return;
+    }
     setIsSubmitting(true);
 
     try {
       const data = new FormData();
       data.append("photo_type", formState.photo_type);
-      data.append("category", formState.category);
+      data.append("category", joinPhotoCategories(selectedCategories));
+      data.append("categories", JSON.stringify(selectedCategories));
       data.append("store_id", formState.store_id);
       data.append("photo_description", formState.photo_description);
       if (file) data.append("photo", file);
@@ -96,6 +114,7 @@ const UpdatePhotoPage = () => {
     name: keyof typeof formState;
     label: string;
     type: string;
+    required?: boolean;
     options?: { value: string; label: string }[];
   }[] = [
     {
@@ -106,8 +125,9 @@ const UpdatePhotoPage = () => {
     },
     {
       name: "category",
-      label: "Kategoria",
-      type: "select",
+      label: "Kategoritë",
+      type: "multiselect",
+      required: true,
       options: categories.map((c) => ({ value: c, label: c })),
     },
     {
@@ -141,15 +161,38 @@ const UpdatePhotoPage = () => {
           </h2>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {fields.map(({ name, label, type, options }) => (
+            {fields.map(({ name, label, type, required, options }) => (
               <div
                 key={name}
                 className="card-inset"
               >
                 <label className="block mb-2 font-medium text-gray-200">
                   {label}
+                  {required && <span className="text-red-500"> *</span>}
                 </label>
-                {type === "select" && options ? (
+                {type === "multiselect" && options ? (
+                  <>
+                    <Select
+                      isMulti
+                      closeMenuOnSelect={false}
+                      options={options}
+                      value={selectedCategories.map((c) => ({
+                        value: c,
+                        label: c,
+                      }))}
+                      onChange={(selected) => {
+                        setSelectedCategories(selected.map((opt) => opt.value));
+                        setCategoryError("");
+                      }}
+                      className="react-select-container"
+                      classNamePrefix="react-select"
+                      styles={darkSelectStyles}
+                    />
+                    {categoryError && (
+                      <p className="mt-1 text-sm text-red-500">{categoryError}</p>
+                    )}
+                  </>
+                ) : type === "select" && options ? (
                   <Select
                     options={options}
                     value={

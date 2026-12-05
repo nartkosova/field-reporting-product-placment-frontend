@@ -24,6 +24,7 @@ const PhotoSelector = () => {
             { label: "Tjeter2", path: "/tjeter2" },
           ]}
           categoryRequired={true}
+          multiCategory
         />
       </div>
     </div>

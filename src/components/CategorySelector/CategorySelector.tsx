@@ -17,7 +17,40 @@ interface CategorySelectorProps {
   categoryRequired?: boolean;
   textRendered?: boolean;
   storeRequired?: boolean;
+  multiCategory?: boolean;
 }
+
+type CategoryOption = { value: string; label: string };
+
+const SINGLE_CATEGORY_KEY = "selectedCategory";
+const MULTI_CATEGORY_KEY = "selectedCategories";
+
+const readStoredCategories = (multiCategory: boolean): string[] => {
+  if (!multiCategory) {
+    const stored = localStorage.getItem(SINGLE_CATEGORY_KEY);
+    return stored ? [stored] : [];
+  }
+  try {
+    const stored = JSON.parse(localStorage.getItem(MULTI_CATEGORY_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((c) => typeof c === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+const persistCategories = (multiCategory: boolean, categories: string[]) => {
+  const key = multiCategory ? MULTI_CATEGORY_KEY : SINGLE_CATEGORY_KEY;
+  if (!categories.length) {
+    localStorage.removeItem(key);
+    return;
+  }
+  localStorage.setItem(key, multiCategory ? JSON.stringify(categories) : categories[0]);
+};
+
+const toOption = (category: string): CategoryOption => ({
+  value: category,
+  label: category,
+});
 
 const CategorySelector: React.FC<CategorySelectorProps> = ({
   routeBase,
@@ -25,6 +58,7 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
   categoryRequired = true,
   textRendered = true,
   storeRequired = true,
+  multiCategory = false,
 }) => {
   const selectedStore = useSelectedStore();
   const storeId = selectedStore?.store_id || 0;
@@ -34,7 +68,7 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
   const [allCategories, setAllCategories] = useState<string[]>([]);
   const [storeCategories, setStoreCategories] = useState<string[]>([]);
   const [showAllCategories, setShowAllCategories] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
 
   useEffect(() => {
     if (!categoryRequired) return;
@@ -118,37 +152,45 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
   }, [storeId, storeRequired, categoryRequired]);
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const urlCategory = params.get("category");
+    const urlCategories = new URLSearchParams(location.search)
+      .getAll("category")
+      .filter(Boolean);
+    const initial = urlCategories.length
+      ? urlCategories
+      : readStoredCategories(multiCategory);
+    const limited = multiCategory ? initial : initial.slice(0, 1);
 
-    if (urlCategory) {
-      setSelectedCategory(urlCategory);
-      localStorage.setItem("selectedCategory", urlCategory);
-    } else {
-      const stored = localStorage.getItem("selectedCategory");
-      if (stored) setSelectedCategory(stored);
-    }
-  }, [location.search]);
+    setSelectedCategories(limited);
+    persistCategories(multiCategory, limited);
+  }, [location.search, multiCategory]);
 
   useEffect(() => {
-    if (!selectedCategory) return;
+    if (!selectedCategories.length) return;
 
-    const categoryExistsGlobally =
-      allCategories.length === 0 || allCategories.includes(selectedCategory);
-    if (!categoryExistsGlobally) {
-      setSelectedCategory("");
-      localStorage.removeItem("selectedCategory");
+    const known =
+      allCategories.length === 0
+        ? selectedCategories
+        : selectedCategories.filter((c) => allCategories.includes(c));
+    if (known.length !== selectedCategories.length) {
+      setSelectedCategories(known);
+      persistCategories(multiCategory, known);
       return;
     }
 
-    const categoryExistsInStore =
+    const allInStore =
       storeCategories.length === 0 ||
-      storeCategories.includes(selectedCategory);
+      selectedCategories.every((c) => storeCategories.includes(c));
 
-    if (!showAllCategories && !categoryExistsInStore) {
+    if (!showAllCategories && !allInStore) {
       setShowAllCategories(true);
     }
-  }, [selectedCategory, allCategories, storeCategories, showAllCategories]);
+  }, [
+    selectedCategories,
+    allCategories,
+    storeCategories,
+    showAllCategories,
+    multiCategory,
+  ]);
 
   const categories = useMemo(() => {
     if (showAllCategories || !storeCategories.length) {
@@ -158,16 +200,21 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
   }, [allCategories, storeCategories, showAllCategories]);
 
   const handleCategoryChange = (
-    selectedOption: { value: string; label: string } | null
+    selected: CategoryOption | readonly CategoryOption[] | null
   ) => {
-    const category = selectedOption?.value || "";
-    setSelectedCategory(category);
-    if (category) {
-      localStorage.setItem("selectedCategory", category);
-    } else {
-      localStorage.removeItem("selectedCategory");
-    }
+    const next = Array.isArray(selected)
+      ? selected.map((option) => option.value)
+      : selected
+      ? [(selected as CategoryOption).value]
+      : [];
+    setSelectedCategories(next);
+    persistCategories(multiCategory, next);
   };
+
+  const hasCategory = selectedCategories.length > 0;
+  const categoryQuery = new URLSearchParams(
+    selectedCategories.map((c) => ["category", c])
+  ).toString();
 
   const handleToggleAllCategories = () => {
     setShowAllCategories((prev) => !prev);
@@ -203,14 +250,20 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
             )}
           <Select
             className="w-full"
-            options={categories.map((cat) => ({ value: cat, label: cat }))}
+            options={categories.map(toOption)}
+            isMulti={multiCategory}
+            closeMenuOnSelect={!multiCategory}
             value={
-              selectedCategory
-                ? { value: selectedCategory, label: selectedCategory }
+              multiCategory
+                ? selectedCategories.map(toOption)
+                : hasCategory
+                ? toOption(selectedCategories[0])
                 : null
             }
             onChange={handleCategoryChange}
-            placeholder="Zgjidh kategorinë..."
+            placeholder={
+              multiCategory ? "Zgjidh kategoritë..." : "Zgjidh kategorinë..."
+            }
             isClearable
             styles={{
               control: (provided: any) => ({
@@ -242,6 +295,10 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
                 backgroundColor: "#27272a",
                 color: "#fff",
               }),
+              multiValueLabel: (provided: any) => ({
+                ...provided,
+                color: "#fff",
+              }),
               input: (provided: any) => ({
                 ...provided,
                 color: "#fff",
@@ -263,11 +320,11 @@ const CategorySelector: React.FC<CategorySelectorProps> = ({
             : categoryNotRequired
             ? `${routeBase}${storeSegment}${companySegment}${path}`
             : categoryRequired
-            ? `${routeBase}${storeSegment}${companySegment}${path}?category=${selectedCategory}`
+            ? `${routeBase}${storeSegment}${companySegment}${path}?${categoryQuery}`
             : `${routeBase}${storeSegment}${companySegment}${path}`;
           const isDisabled = categoryNotRequired
-            ? !!selectedCategory
-            : categoryRequired && !selectedCategory;
+            ? hasCategory
+            : categoryRequired && !hasCategory;
 
           return (
             // <div className="flex flex-col justify-center items-center bg-black shadow-lg space-y-6">

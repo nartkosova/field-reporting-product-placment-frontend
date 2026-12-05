@@ -34,6 +34,7 @@ const Header: React.FC = () => {
     logout();
     localStorage.removeItem("selectedStore");
     localStorage.removeItem("selectedCategory");
+    localStorage.removeItem("selectedCategories");
     navigate("/login");
   };
 

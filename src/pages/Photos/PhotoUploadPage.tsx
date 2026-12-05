@@ -8,6 +8,7 @@ import {
   getQuarterOptions,
   getQuarterValue,
   isQuarterPhotoType,
+  joinPhotoCategories,
 } from "../../types/photoInterface";
 import Select from "react-select";
 import darkSelectStyles from "../../utils/darkSelectStyles";
@@ -37,7 +38,11 @@ const PhotoUploadPage: React.FC<Props> = ({ photoType }) => {
   const [photoDescription, setPhotoDescription] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const category = new URLSearchParams(location.search).get("category");
+  const categories = useMemo(
+    () => new URLSearchParams(location.search).getAll("category").filter(Boolean),
+    [location.search]
+  );
+  const category = joinPhotoCategories(categories);
   const { company } = useParams<{ company: string }>();
   const { user } = useUser();
   const userId = user?.user_id;
@@ -53,7 +58,8 @@ const PhotoUploadPage: React.FC<Props> = ({ photoType }) => {
 
   // Quarterly photos keep the product category picked before this page and
   // send the reporting quarter alongside it.
-  const resolvedCategory = category || photoType;
+  const resolvedCategories = categories.length ? categories : [photoType];
+  const resolvedCategory = joinPhotoCategories(resolvedCategories);
 
   useEffect(() => {
     if (!storeId) return;
@@ -70,7 +76,7 @@ const PhotoUploadPage: React.FC<Props> = ({ photoType }) => {
     }
     setIsLoading(true);
     const safeName = sanitizeFilename(String(storeName));
-    const customName = `${safeName}-${resolvedCategory}${
+    const customName = `${safeName}-${resolvedCategories.join("-")}${
       isQuarterPhoto ? `-${selectedQuarter}` : ""
     }-${company}-${uuidv4()}`.toLowerCase();
 
@@ -84,6 +90,7 @@ const PhotoUploadPage: React.FC<Props> = ({ photoType }) => {
     formData.append("photo", compressedFile, customName);
     formData.append("photo_type", photoType);
     formData.append("category", resolvedCategory);
+    formData.append("categories", JSON.stringify(resolvedCategories));
     if (isQuarterPhoto) {
       formData.append("quarter", selectedQuarter);
     }
@@ -125,7 +132,8 @@ const PhotoUploadPage: React.FC<Props> = ({ photoType }) => {
       <div className="card sm:p-6 space-y-6 max-w-xl w-full max-h-[90vh] overflow-y-auto">
         {category && (
           <div className="text-lg font-medium pb-2 text-white">
-            Kategoria: <span className="text-blue-400">{category}</span>
+            {categories.length > 1 ? "Kategoritë" : "Kategoria"}:{" "}
+            <span className="text-blue-400">{category}</span>
           </div>
         )}{" "}
         {!category && (

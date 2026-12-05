@@ -78,6 +78,11 @@ export const getQuarterOptions = (date: Date = new Date(), back = 5) => {
   return options;
 };
 
+export const PHOTO_CATEGORY_SEPARATOR = ", ";
+
+export const joinPhotoCategories = (categories: string[]) =>
+  categories.join(PHOTO_CATEGORY_SEPARATOR);
+
 export interface PhotoInput {
   photo_type: PhotoType;
   photo_url: string;
@@ -93,6 +98,7 @@ export interface PhotoSchema {
   photo_type: PhotoType;
   photo_url: string;
   category: string;
+  categories?: string[];
   company: "podravka" | "competitor";
   user_id: number;
   store_id: number;
