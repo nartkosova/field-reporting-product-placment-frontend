@@ -35,7 +35,7 @@ const thresholdSource = (row: MissingReportRow, thresholds?: MissingThresholds) 
 
 const exportCsv = (rows: MissingReportRow[]) => {
   const header = [
-    "Marketi", "Kodi i marketit", "Produkti", "Kodi Podravka", "Kategoria", "Klasa",
+    "Marketi", "Shifra e bleresit", "Produkti", "Kodi Podravka", "Kategoria", "Klasa",
     "Herë rresht", "Pragu", "E ulët që nga", "Kontrolli i fundit", "Kontrolluar nga",
   ];
   const escape = (value: string | number | null) => `"${String(value ?? "").replace(/"/g, '""')}"`;
@@ -122,9 +122,13 @@ const MissingReport = () => {
         cell: (info) => (
           <span className="block truncate" title={info.getValue()}>
             {info.getValue()}
-            <span className="block text-xs text-neutral-500">{info.row.original.store_code}</span>
           </span>
         ),
+      }),
+      columnHelper.accessor("store_code", {
+        header: "Shifra e bleresit",
+        size: 130,
+        cell: (info) => <span className="tabular-nums">{info.getValue() || "-"}</span>,
       }),
       columnHelper.accessor("product_name", {
         header: "Produkti",
