@@ -28,6 +28,7 @@ import { useUser } from "../../hooks/useUser";
 import ActionButton from "../../components/Buttons/ActionButtons";
 import { isOnline } from "../../utils/cacheManager";
 import { getLocalDateIso } from "../../utils/utils";
+import { NumberInput } from "../../components/NumberInput/NumberInput";
 import { getQueuedWorkDayByDate, queueWorkDay } from "../../db/db";
 
 type StarterFormState = {
@@ -793,15 +794,14 @@ export const EmployeeWorkDayCard = () => {
                   <label className="text-sm text-gray-300" htmlFor="wd-start-km">
                     Kilometrazhi fillestar
                   </label>
-                  <input
+                  <NumberInput
                     id="wd-start-km"
-                    inputMode="decimal"
+                    unit="km"
+                    integer
                     value={form.start_kilometers}
-                    onChange={(event) =>
-                      setForm((prev) => ({ ...prev, start_kilometers: event.target.value }))
-                    }
+                    onChange={(value) => setForm((prev) => ({ ...prev, start_kilometers: value }))}
                     placeholder="p.sh. 125400"
-                    className={`w-full ${inputClass}`}
+                    className={inputClass}
                   />
                   <p className="text-xs text-neutral-500">
                     {isLoadingKilometers && !form.start_kilometers.trim()
@@ -820,15 +820,14 @@ export const EmployeeWorkDayCard = () => {
                         <label className="text-sm text-gray-300" htmlFor="wd-end-km">
                           Kilometrazhi përfundimtar
                         </label>
-                        <input
+                        <NumberInput
                           id="wd-end-km"
-                          inputMode="decimal"
+                          unit="km"
+                          integer
                           value={form.end_kilometers}
-                          onChange={(event) =>
-                            setForm((prev) => ({ ...prev, end_kilometers: event.target.value }))
-                          }
+                          onChange={(value) => setForm((prev) => ({ ...prev, end_kilometers: value }))}
                           placeholder="Në fund të ditës"
-                          className={`w-full ${inputClass} ${endKmTooLow ? "border-red-600" : ""}`}
+                          className={`${inputClass} ${endKmTooLow ? "border-red-600" : ""}`}
                         />
                         <p className={`text-xs ${endKmTooLow ? "text-red-300" : "text-neutral-500"}`}>
                           {endKmTooLow
@@ -840,47 +839,41 @@ export const EmployeeWorkDayCard = () => {
                       </div>
                       <div className="space-y-1">
                         <label className="text-sm text-gray-300" htmlFor="wd-fuel-cost">
-                          Karburanti (€)
+                          Karburanti – shuma totale e paguar
                         </label>
-                        <input
+                        <NumberInput
                           id="wd-fuel-cost"
-                          inputMode="decimal"
+                          unit="€"
                           value={form.fuel_cost}
-                          onChange={(event) =>
-                            setForm((prev) => ({ ...prev, fuel_cost: event.target.value }))
-                          }
-                          placeholder="Opsionale"
-                          className={`w-full ${inputClass}`}
+                          onChange={(value) => setForm((prev) => ({ ...prev, fuel_cost: value }))}
+                          placeholder="Opsionale, p.sh. 45,50"
+                          className={inputClass}
                         />
                       </div>
                       <div className="space-y-1">
                         <label className="text-sm text-gray-300" htmlFor="wd-fuel-l">
                           Karburanti (litra)
                         </label>
-                        <input
+                        <NumberInput
                           id="wd-fuel-l"
-                          inputMode="decimal"
+                          unit="L"
                           value={form.fuel_liters}
-                          onChange={(event) =>
-                            setForm((prev) => ({ ...prev, fuel_liters: event.target.value }))
-                          }
-                          placeholder="Opsionale"
-                          className={`w-full ${inputClass}`}
+                          onChange={(value) => setForm((prev) => ({ ...prev, fuel_liters: value }))}
+                          placeholder="Opsionale, p.sh. 30,25"
+                          className={inputClass}
                         />
                       </div>
                       <div className="space-y-1">
                         <label className="text-sm text-gray-300" htmlFor="wd-other-cost">
-                          Shpenzime tjera udhëtimi (€)
+                          Shpenzime tjera udhëtimi
                         </label>
-                        <input
+                        <NumberInput
                           id="wd-other-cost"
-                          inputMode="decimal"
+                          unit="€"
                           value={form.other_travel_cost}
-                          onChange={(event) =>
-                            setForm((prev) => ({ ...prev, other_travel_cost: event.target.value }))
-                          }
+                          onChange={(value) => setForm((prev) => ({ ...prev, other_travel_cost: value }))}
                           placeholder="Opsionale"
-                          className={`w-full ${inputClass}`}
+                          className={inputClass}
                         />
                       </div>
                     </div>

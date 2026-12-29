@@ -22,6 +22,7 @@ import DateRangePicker from "../../components/DateRangePicker/DateRangePicker";
 import { isOnline } from "../../utils/cacheManager";
 import { getQueuedWorkDayByDate, queueWorkDay } from "../../db/db";
 import { getLocalDateIso } from "../../utils/utils";
+import { NumberInput } from "../../components/NumberInput/NumberInput";
 
 type WorkDayFormState = {
   status: WorkLogStatus;
@@ -639,30 +640,32 @@ const WorkDayPage = () => {
                   <h3 className="text-2xl font-bold text-white">Udhëtimi</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <label className="text-sm font-medium text-gray-300">
+                      <label className="text-sm font-medium text-gray-300" htmlFor="wd-start-km">
                         Kilometrazhi fillestar
                       </label>
-                      <input
+                      <NumberInput
+                        id="wd-start-km"
+                        unit="km"
+                        integer
                         value={form.start_kilometers}
-                        onChange={(event) =>
-                          updateForm("start_kilometers", event.target.value)
-                        }
+                        onChange={(value) => updateForm("start_kilometers", value)}
+                        placeholder="p.sh. 125400"
                         className={inputClass}
-                        placeholder="p.sh. 12000"
                       />
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-sm font-medium text-gray-300">
+                      <label className="text-sm font-medium text-gray-300" htmlFor="wd-end-km">
                         Kilometrazhi përfundimtar
                       </label>
-                      <input
+                      <NumberInput
+                        id="wd-end-km"
+                        unit="km"
+                        integer
                         value={form.end_kilometers}
-                        onChange={(event) =>
-                          updateForm("end_kilometers", event.target.value)
-                        }
-                        className={inputClass}
+                        onChange={(value) => updateForm("end_kilometers", value)}
                         placeholder="Plotësoje në fund"
+                        className={inputClass}
                       />
                     </div>
 
@@ -684,44 +687,44 @@ const WorkDayPage = () => {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-sm font-medium text-gray-300">
-                        Kosto karburanti
+                      <label className="text-sm font-medium text-gray-300" htmlFor="wd-fuel-cost">
+                        Karburanti – shuma totale e paguar
                       </label>
-                      <input
+                      <NumberInput
+                        id="wd-fuel-cost"
+                        unit="€"
                         value={form.fuel_cost}
-                        onChange={(event) =>
-                          updateForm("fuel_cost", event.target.value)
-                        }
+                        onChange={(value) => updateForm("fuel_cost", value)}
+                        placeholder="Opsionale, p.sh. 45,50"
                         className={inputClass}
-                        placeholder="Opsionale"
                       />
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-sm font-medium text-gray-300">
+                      <label className="text-sm font-medium text-gray-300" htmlFor="wd-fuel-l">
                         Litrat e karburantit
                       </label>
-                      <input
+                      <NumberInput
+                        id="wd-fuel-l"
+                        unit="L"
                         value={form.fuel_liters}
-                        onChange={(event) =>
-                          updateForm("fuel_liters", event.target.value)
-                        }
+                        onChange={(value) => updateForm("fuel_liters", value)}
+                        placeholder="Opsionale, p.sh. 30,25"
                         className={inputClass}
-                        placeholder="Opsionale"
                       />
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-sm font-medium text-gray-300">
+                      <label className="text-sm font-medium text-gray-300" htmlFor="wd-other-cost">
                         Kosto tjetër udhëtimi
                       </label>
-                      <input
+                      <NumberInput
+                        id="wd-other-cost"
+                        unit="€"
                         value={form.other_travel_cost}
-                        onChange={(event) =>
-                          updateForm("other_travel_cost", event.target.value)
-                        }
-                        className={inputClass}
+                        onChange={(value) => updateForm("other_travel_cost", value)}
                         placeholder="Opsionale"
+                        className={inputClass}
                       />
                     </div>
                   </div>
